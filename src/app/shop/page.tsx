@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 
@@ -9,15 +10,32 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import { getAllShopProducts, getBestSellingProducts } from "@/lib/shopify/products";
 import type { ShopifyProduct } from "@/lib/shopify/types";
-import { absoluteUrl, buildMetadata } from "@/lib/seo";
+import { buildMetadata, noIndex } from "@/lib/seo";
+import {
+  catalogPageCount,
+  catalogPageHref,
+  hasCatalogFilters,
+  readCatalogPage,
+  type CatalogSearchParams,
+} from "@/lib/shopify/catalog-pagination";
+import { toCatalogProduct } from "@/lib/shopify/catalog-product";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
-export const metadata = buildMetadata({
-  title: "Shop Luxury Menswear Online",
-  description:
-    "Shop premium menswear, designer shoes, shirts, suits, accessories, and formalwear from J. Barbaro Clothiers.",
-  path: "/shop",
-});
+type ShopPageProps = { searchParams: Promise<CatalogSearchParams> };
+
+export async function generateMetadata({ searchParams }: ShopPageProps) {
+  const params = await searchParams;
+  const page = readCatalogPage(params.page);
+  const filtered = hasCatalogFilters(params);
+
+  return buildMetadata({
+    title: "Shop Luxury Menswear Online",
+    description:
+      "Shop designer suits, sport coats, shirts, shoes, and formalwear online from Canali, Eton, Magnanni, and more at J. Barbaro Clothiers.",
+    path: catalogPageHref("/shop", filtered ? 1 : (page ?? 1)),
+    robots: filtered || page === null ? noIndex : undefined,
+  });
+}
 export const dynamic = "force-dynamic";
 
 const shopDepartments = [
@@ -31,7 +49,11 @@ const shopDepartments = [
   { label: "Formalwear", href: "/categories/formalwear" },
 ] as const;
 
-export default async function ShopPage() {
+export default async function ShopPage({ searchParams }: ShopPageProps) {
+  const params = await searchParams;
+  const page = readCatalogPage(params.page);
+  if (page === null) notFound();
+
   let products: ShopifyProduct[] = [];
   let bestSellers: ShopifyProduct[] = [];
   let storefrontAvailable = true;
@@ -41,6 +63,10 @@ export default async function ShopPage() {
   } catch (error) {
     storefrontAvailable = false;
     console.error("Unable to load Shopify storefront for /shop.", error);
+  }
+
+  if (storefrontAvailable && !hasCatalogFilters(params) && page > catalogPageCount(products.length)) {
+    notFound();
   }
 
   try {
@@ -61,42 +87,14 @@ export default async function ShopPage() {
   const newArrivals = [...availableProducts]
     .sort((left, right) => +new Date(right.createdAt) - +new Date(left.createdAt))
     .slice(0, 10);
-  const itemListJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "ItemList",
-    name: "J. Barbaro Clothiers Online Shop",
-    itemListElement: products.slice(0, 24).map((product, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      url: absoluteUrl(`/shop/${product.handle}`),
-      item: {
-        "@type": "Product",
-        name: product.title,
-        brand: product.vendor ? { "@type": "Brand", name: product.vendor } : undefined,
-        image: product.featuredImage?.url,
-        offers: {
-          "@type": "Offer",
-          price: product.priceRange.minVariantPrice.amount,
-          priceCurrency: product.priceRange.minVariantPrice.currencyCode,
-          availability: product.variants.some((variant) => variant.availableForSale)
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock",
-          url: absoluteUrl(`/shop/${product.handle}`),
-        },
-      },
-    })),
-  };
 
   return (
     <div className="min-h-[calc(100vh-12rem)] bg-ivory">
       <SeoJsonLd
-        data={[
-          breadcrumbJsonLd([
-            { name: "Home", path: "/" },
-            { name: "Shop", path: "/shop" },
-          ]),
-          itemListJsonLd,
-        ]}
+        data={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Shop", path: "/shop" },
+        ])}
       />
       <nav className="border-b border-ink/10 bg-white md:hidden" aria-label="Shop departments">
         <Container className="py-3">
@@ -120,7 +118,8 @@ export default async function ShopPage() {
 
       <section id="shop-catalog" className="scroll-mt-28 border-b border-ink/10 bg-ivory">
         <Container className="max-w-[90rem] px-6 py-3 sm:px-6 sm:py-4 lg:px-8 2xl:px-12">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="font-heading text-3xl text-ink sm:text-4xl">Shop Luxury Menswear</h1>
             <ButtonLink
               href="/shop/brands"
               variant="secondary"
@@ -137,9 +136,10 @@ export default async function ShopPage() {
         {storefrontAvailable ? (
           <Suspense fallback={null}>
             <ShopCatalogClient
-              products={products}
-              bestSellers={bestSellers}
-              newArrivals={newArrivals}
+              catalogPath="/shop"
+              products={products.map(toCatalogProduct)}
+              bestSellers={bestSellers.map(toCatalogProduct)}
+              newArrivals={newArrivals.map(toCatalogProduct)}
               showTopPicks={false}
             />
           </Suspense>

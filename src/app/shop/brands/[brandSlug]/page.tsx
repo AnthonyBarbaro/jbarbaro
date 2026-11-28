@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { SeoJsonLd } from "@/components/SeoJsonLd";
@@ -21,6 +22,21 @@ type ShopBrandPageProps = {
 
 export const revalidate = 300;
 
+const brandSearchCopy: Record<string, { title: string; description: string }> = {
+  canali: {
+    title: "Canali Suits, Tuxedos & Sport Coats",
+    description: "Shop Canali tailoring at J. Barbaro Clothiers. Compare suits, sport coats, and tuxedos online or visit our Partridge Creek showroom for fitting help.",
+  },
+  eton: {
+    title: "Eton Dress Shirts & Casual Shirts",
+    description: "Shop Eton dress shirts and casual shirts at J. Barbaro Clothiers. Compare collar sizes and fits for suiting, business casual, and everyday wear.",
+  },
+  magnanni: {
+    title: "Magnanni Men’s Dress Shoes & Loafers",
+    description: "Shop Magnanni men’s shoes at J. Barbaro Clothiers. Compare dress shoes and loafers to wear with suits, sport coats, and dress trousers.",
+  },
+};
+
 export async function generateStaticParams() {
   try {
     const brands = await getShopBrands();
@@ -38,9 +54,10 @@ export async function generateMetadata({ params }: ShopBrandPageProps): Promise<
     const brand = await getShopBrandBySlug(brandSlug);
 
     if (brand) {
+      const copy = brandSearchCopy[brand.slug];
       return buildMetadata({
-        title: `Shop ${brand.name} Online`,
-        description: `Shop ${brand.name} menswear online at J. Barbaro Clothiers. Browse ${brand.productCount} item${brand.productCount === 1 ? "" : "s"} in the online catalog.`,
+        title: copy?.title ?? `Shop ${brand.name} Online`,
+        description: copy?.description ?? `Shop ${brand.name} menswear online at J. Barbaro Clothiers. Browse the collection for current prices, sizes, and availability.`,
         path: `/shop/brands/${brand.slug}`,
         image: brand.presentation?.image ?? brand.image?.url,
       });
@@ -103,6 +120,7 @@ export default async function ShopBrandPage({ params }: ShopBrandPageProps) {
   }
 
   const aboutBrand = brand.presentation;
+  const copy = brandSearchCopy[brand.slug];
   const itemListJsonLd = {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -144,8 +162,14 @@ export default async function ShopBrandPage({ params }: ShopBrandPageProps) {
                 Brand
               </p>
               <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">
-                {brand.name}
+                {copy?.title ?? brand.name}
               </h1>
+              {copy ? <p className="mt-2 text-sm leading-6 text-smoke sm:text-base">{copy.description}</p> : null}
+              {brand.slug === "eton" ? (
+                <Link href="/style-guide/eton-dress-shirt-fit-guide" className="mt-2 inline-block text-sm font-semibold text-deep-teal underline">
+                  Compare Eton dress shirt fits
+                </Link>
+              ) : null}
               <p className="mt-2 text-sm leading-6 text-smoke sm:text-base">
                 {products.length} item{products.length === 1 ? "" : "s"} in the online catalog.
               </p>

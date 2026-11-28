@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -7,7 +8,15 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
 import { menCategoryMap } from "@/data/men-categories";
-import { absoluteUrl, buildMetadata, defaultKeywords } from "@/lib/seo";
+import { absoluteUrl, buildMetadata, noIndex } from "@/lib/seo";
+import {
+  catalogPageCount,
+  catalogPageHref,
+  hasCatalogFilters,
+  readCatalogPage,
+  type CatalogSearchParams,
+} from "@/lib/shopify/catalog-pagination";
+import { toCatalogProduct } from "@/lib/shopify/catalog-product";
 import { resolveMenCategories, resolveMenCategory } from "@/lib/shopify/men-categories";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
@@ -25,32 +34,33 @@ const categoryRedirects: Record<string, string> = {
   tuxedo: "/categories/formalwear",
 };
 
+const categoryGuides: Record<string, { title: string; href: string }> = {
+  suits: { title: "How a suit should fit", href: "/blog/luxury-suit-fit-guide-detroit" },
+  "sport-coats": { title: "How to wear sport coats with denim", href: "/style-guide/how-to-style-sports-coats-with-denim" },
+  shirts: { title: "Compare Eton dress shirt fits", href: "/style-guide/eton-dress-shirt-fit-guide" },
+  denim: { title: "How to wear jeans with a sport coat", href: "/style-guide/how-to-style-sports-coats-with-denim" },
+  formalwear: { title: "Wedding tuxedo and suit rentals", href: "/suit-tuxedo-rentals" },
+};
+
 function getCategoryDisplayName(slug: string, fallbackName: string) {
   return menCategoryMap[slug]?.name ?? fallbackName;
 }
 
-function getCategoryKeywords(slug: string, fallbackName: string) {
-  const name = getCategoryDisplayName(slug, fallbackName);
-  const normalizedName = name.toLocaleLowerCase();
-
-  return Array.from(
-    new Set([
-      `men's ${normalizedName}`,
-      `shop ${normalizedName} online`,
-      `${normalizedName} Metro Detroit`,
-      `${name} at J. Barbaro Clothiers`,
-      ...defaultKeywords,
-    ]),
-  );
-}
+type CategoryPageProps = {
+  params: Promise<{ categorySlug: string }>;
+  searchParams: Promise<CatalogSearchParams>;
+};
 
 export async function generateStaticParams() {
   const categories = await resolveMenCategories(40, 1);
   return categories.map((category) => ({ categorySlug: category.slug }));
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ categorySlug: string }> }) {
+export async function generateMetadata({ params, searchParams }: CategoryPageProps) {
   const { categorySlug } = await params;
+  const query = await searchParams;
+  const page = readCatalogPage(query.page);
+  const filtered = hasCatalogFilters(query);
   const redirectPath = categoryRedirects[categorySlug];
   const canonicalSlug = redirectPath?.startsWith("/categories/")
     ? redirectPath.replace("/categories/", "")
@@ -61,31 +71,34 @@ export async function generateMetadata({ params }: { params: Promise<{ categoryS
     return {};
   }
 
+  const editorial = menCategoryMap[category.slug];
   const categoryName = getCategoryDisplayName(category.slug, category.name);
   const categoryImage =
     category.shopifyCollection?.image?.url ??
     category.shopifyCollection?.products[0]?.featuredImage?.url;
 
   return buildMetadata({
-    title: `Shop Men's ${categoryName} Online`,
-    description: category.longDescription,
-    path: category.href,
+    title: editorial?.seoTitle ?? `Shop Men's ${categoryName} Online`,
+    description: editorial?.longDescription ?? category.longDescription,
+    path: catalogPageHref(category.href, filtered ? 1 : (page ?? 1)),
     image: categoryImage,
-    keywords: getCategoryKeywords(category.slug, category.name),
+    robots: filtered || page === null ? noIndex : undefined,
   });
 }
 
 export default async function MenCategoryPage({
   params,
-}: {
-  params: Promise<{ categorySlug: string }>;
-}) {
+  searchParams,
+}: CategoryPageProps) {
   const { categorySlug } = await params;
   const redirectPath = categoryRedirects[categorySlug];
 
   if (redirectPath) {
     permanentRedirect(redirectPath);
   }
+  const query = await searchParams;
+  const page = readCatalogPage(query.page);
+  if (page === null) notFound();
 
   const category = await resolveMenCategory(categorySlug, 250, true);
 
@@ -94,9 +107,13 @@ export default async function MenCategoryPage({
   }
 
   const products = category.shopifyCollection?.products ?? [];
+  const filtered = hasCatalogFilters(query);
+  if (!filtered && page > catalogPageCount(products.length)) notFound();
+
   const categoryName = getCategoryDisplayName(category.slug, category.name);
   const heroDescription =
-    category.shopifyCollection?.description.trim() || category.longDescription;
+    menCategoryMap[category.slug]?.longDescription ?? category.longDescription;
+  const guide = categoryGuides[category.slug];
   const productListId = absoluteUrl(`${category.href}#products`);
   const breadcrumbId = absoluteUrl(`${category.href}#breadcrumb`);
   const categoryBreadcrumbJsonLd = {
@@ -148,11 +165,20 @@ export default async function MenCategoryPage({
 
   return (
     <>
-      <SeoJsonLd data={[categoryBreadcrumbJsonLd, categoryPageJsonLd, productItemListJsonLd]} />
+      <SeoJsonLd
+        data={page === 1 && !filtered && products.length > 0
+          ? [categoryBreadcrumbJsonLd, categoryPageJsonLd, productItemListJsonLd]
+          : categoryBreadcrumbJsonLd}
+      />
       <section className="border-b border-ink/10 bg-ivory">
         <Container className="py-6 sm:py-8">
           <h1 className="font-heading text-4xl text-ink sm:text-5xl">{categoryName}</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-smoke">{heroDescription}</p>
+          {guide ? (
+            <Link href={guide.href} className="mt-2 inline-block text-sm font-semibold text-deep-teal underline">
+              {guide.title}
+            </Link>
+          ) : null}
           <p className="mt-2 text-sm text-smoke">
             {products.length} {products.length === 1 ? "item" : "items"}
           </p>
@@ -169,7 +195,8 @@ export default async function MenCategoryPage({
         {products.length > 0 ? (
           <Suspense fallback={null}>
             <ShopCatalogClient
-              products={products}
+              catalogPath={category.href}
+              products={products.map(toCatalogProduct)}
               productHeadingLevel="h3"
               topPicksPriceLimit={category.slug === "pants" ? 300 : undefined}
             />

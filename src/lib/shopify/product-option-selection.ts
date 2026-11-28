@@ -151,7 +151,7 @@ export function changeProductOptionSelection(
 export function applyProductFitRecommendation(
   product: FitProduct,
   current: ProductOptionSelections,
-  recommendation: Pick<ProductFitRecommendation, "variantId">,
+  recommendation: Pick<ProductFitRecommendation, "variantId" | "shirtOptionNames">,
 ): ProductOptionSelectionChange | null {
   const recommendedVariant = product.variants.find(
     (variant) => variant.availableForSale && variant.id === recommendation.variantId,
@@ -167,6 +167,7 @@ export function applyProductFitRecommendation(
         (option) =>
           isMeaningfulOption(option.name, option.value) &&
           (/size/i.test(option.name) ||
+            recommendation.shirtOptionNames?.includes(option.name) ||
             (isSuitSizingProduct(product) && isProductJacketLengthOption(product, option.name))),
       )
       .map((option) => [option.name, option.value]),

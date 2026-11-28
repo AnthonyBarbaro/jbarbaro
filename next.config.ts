@@ -31,19 +31,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  async headers() {
-    return [
-      {
-        source: "/categories/:categorySlug",
-        headers: [
-          {
-            key: "X-Robots-Tag",
-            value: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
-          },
-        ],
-      },
-    ];
-  },
   async redirects() {
     return [
       {
@@ -62,13 +49,18 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: "/category/news_and_events/",
+        source: "/category/news_and_events",
         destination: "/blog",
         permanent: true,
       },
       {
-        source: "/category/style-guide/",
+        source: "/category/style-guide",
         destination: "/style-guide",
+        permanent: true,
+      },
+      {
+        source: "/2016/07/03/tuxedo-rentals",
+        destination: "/suit-tuxedo-rentals",
         permanent: true,
       },
       {

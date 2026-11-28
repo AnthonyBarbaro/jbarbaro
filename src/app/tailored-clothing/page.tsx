@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { CheckCircle2, DraftingCompass, Ruler, Scissors } from "lucide-react";
 
 import { SeoJsonLd } from "@/components/SeoJsonLd";
@@ -21,11 +22,13 @@ export const metadata = buildMetadata({
   title: tailoredPage.metaTitle,
   description: tailoredPage.metaDescription,
   path: "/tailored-clothing",
+  image: tailoredPage.heroImage,
+  imageAlt: "Inside the J. Barbaro Clothiers Partridge Creek showroom",
   keywords: [
     "tailored clothing Detroit",
     "made to measure suits Michigan",
     "mens tailoring Clinton Township",
-    "custom suit fitting Auburn Hills",
+    "custom suit fitting Metro Detroit",
     "J. Barbaro tailoring",
   ],
 });
@@ -44,17 +47,12 @@ export default function TailoredClothingPage() {
     name: "Tailored Clothing & Made-to-Measure",
     serviceType: "Menswear Tailoring",
     areaServed: ["Clinton Township, Michigan", "Auburn Hills, Michigan"],
-    provider: {
-      "@type": "ClothingStore",
-      name: "J. Barbaro Clothiers",
-      url: absoluteUrl("/"),
-    },
+    provider: { "@id": absoluteUrl("/location/partridge-creek") },
     description:
       "Fit-focused tailoring services including made-to-measure garments, formalwear tailoring, and precision alterations.",
     offers: {
       "@type": "Offer",
       url: absoluteUrl("/schedule-appointment"),
-      availability: "https://schema.org/InStock",
     },
   };
 
@@ -256,6 +254,12 @@ export default function TailoredClothingPage() {
                 title={tailoredPage.faqSection.title}
                 description={tailoredPage.faqSection.description}
               />
+              <Link
+                href="/style-guide/first-made-to-measure-suit-fitting"
+                className="mt-4 inline-block text-sm font-semibold text-deep-teal underline"
+              >
+                What to bring to your first suit fitting
+              </Link>
 
               <div className="mt-7 space-y-3">
                 {tailoredPage.faqSection.faqs.map((faq) => (

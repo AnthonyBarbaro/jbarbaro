@@ -5,13 +5,14 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Container } from "@/components/ui/Container";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, noIndex } from "@/lib/seo";
 import { getShopifyConfigStatus } from "@/lib/shopify/config";
 
 export const metadata = buildMetadata({
   title: "Shopping Bag",
   description: "Review your J. Barbaro Clothiers shopping bag, change quantities and available sizes, and continue to secure checkout.",
   path: "/cart",
+  robots: noIndex,
 });
 
 export default function CartPlaceholderPage() {

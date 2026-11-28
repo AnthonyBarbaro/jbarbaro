@@ -14,7 +14,7 @@ import { appointmentLocationMap, locationMap, locations } from "@/data/locations
 import { showroomGalleries } from "@/data/showroom-gallery";
 import { buildGoogleMapsEmbedUrl } from "@/lib/maps";
 import { buildMetadata } from "@/lib/seo";
-import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { breadcrumbJsonLd, clothingStoreJsonLd } from "@/lib/structured-data";
 import { formatPhone } from "@/lib/utils";
 
 const showroomPreviewSizes =
@@ -33,11 +33,11 @@ export async function generateMetadata({ params }: { params: Promise<{ locationS
   }
 
   return buildMetadata({
-    title: `${location.name} Location`,
-    description: appointmentLocationMap[location.slug]
-      ? `${location.brand} at ${location.name}. Address, hours, phone, and appointment scheduling information.`
-      : `${location.brand} at ${location.name}. Address, hours, phone, and directions.`,
+    title: location.searchTitle ?? `${location.name} Location`,
+    description: location.searchDescription ?? `${location.brand} at ${location.name}. Find store hours, directions, and contact details.`,
     path: `/location/${location.slug}`,
+    image: location.photo,
+    imageAlt: location.photoAlt,
   });
 }
 
@@ -62,22 +62,7 @@ export default async function LocationDetailPage({
     { name: location.name, path: `/location/${location.slug}` },
   ]);
 
-  const localBusinessJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "ClothingStore",
-    name: `${location.brand} - ${location.name}`,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: location.address,
-      addressCountry: "US",
-    },
-    telephone: location.phone,
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: location.latitude,
-      longitude: location.longitude,
-    },
-  };
+  const localBusinessJsonLd = clothingStoreJsonLd(location);
 
   return (
     <>
@@ -91,8 +76,8 @@ export default async function LocationDetailPage({
       />
 
       <PageHero
-        title={location.name}
-        description={`${location.brand} at ${location.address}`}
+        title={location.searchTitle ?? location.name}
+        description={location.searchDescription ?? `${location.brand} at ${location.address}`}
         ctaHref={acceptsAppointments ? "/schedule-appointment" : formatPhone(location.phone)}
         ctaLabel={acceptsAppointments ? "Book This Location" : "Call Store"}
       />

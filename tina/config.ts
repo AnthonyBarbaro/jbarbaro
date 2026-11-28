@@ -256,6 +256,7 @@ export default defineConfig({
             fields: [
               textField("slug", "Slug"),
               textField("name", "Name"),
+              textField("seoTitle", "Search Title"),
               textField("shopifyCollectionHandle", "Shopify Collection Handle"),
               textField("shortDescription", "Short Description", true),
               textField("longDescription", "Long Description", true),
@@ -285,6 +286,8 @@ export default defineConfig({
               textField("slug", "Slug"),
               textField("name", "Name"),
               textField("brand", "Brand"),
+              textField("searchTitle", "Search Title"),
+              textField("searchDescription", "Search Description", true),
               imageField("photo", "Photo"),
               { ...textField("photoAlt", "Photo Alt Text"), required: true },
               { ...textField("photoLabel", "Photo Label"), required: true },

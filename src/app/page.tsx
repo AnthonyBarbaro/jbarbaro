@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MapPin, Phone } from "lucide-react";
 
+import { SeoJsonLd } from "@/components/SeoJsonLd";
 import { BrandProductRail } from "@/components/home/BrandProductRail";
 import { CollectionRail } from "@/components/home/CollectionRail";
 import { HeroCarousel } from "@/components/home/HeroCarousel";
@@ -18,7 +19,7 @@ import { locations } from "@/data/locations";
 import { partridgeCreekShowroomPhotos } from "@/data/showroom-gallery";
 import { getKlaviyoSiteId, TEXT_SIGNUP_PATH } from "@/lib/klaviyo";
 import { pageContent } from "@/lib/site-content";
-import { buildMetadata } from "@/lib/seo";
+import { absoluteUrl, buildMetadata } from "@/lib/seo";
 import { getShopBrands } from "@/lib/shopify/brands";
 import { resolveMenCategories } from "@/lib/shopify/men-categories";
 import {
@@ -27,14 +28,29 @@ import {
   getNewArrivalProducts,
 } from "@/lib/shopify/products";
 import type { ShopifyProduct } from "@/lib/shopify/types";
+import { websiteJsonLd } from "@/lib/structured-data";
 import { formatPhone } from "@/lib/utils";
 
 const { homePage } = pageContent;
+const homePreviewImage = "/images/campaign/ss26/eton-neutral-wardrobe-hero.webp";
+const website = websiteJsonLd();
+const homepage = {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "@id": absoluteUrl("/#webpage"),
+  url: absoluteUrl("/"),
+  name: homePage.metaTitle,
+  description: homePage.metaDescription,
+  isPartOf: { "@id": website["@id"] },
+  primaryImageOfPage: absoluteUrl(homePreviewImage),
+};
 
 export const metadata = buildMetadata({
   title: homePage.metaTitle,
   description: homePage.metaDescription,
   path: "/",
+  image: homePreviewImage,
+  imageAlt: "Neutral and navy Eton jackets and shirts on a clothing rail",
 });
 export const revalidate = 300;
 
@@ -212,6 +228,8 @@ export default async function HomePage() {
 
   return (
     <>
+      <SeoJsonLd data={website} />
+      <SeoJsonLd data={homepage} />
       <HeroCarousel slides={heroSlides} />
 
       <WaveSection topWave="A" background="ivory" padded={false} className="border-b border-ink/15">
@@ -340,11 +358,36 @@ export default async function HomePage() {
         </Container>
       </WaveSection>
 
-      <WaveSection topWave="C" background="ivory">
+      <WaveSection background="ivory" contentClassName="pt-6 pb-4 sm:pt-7 sm:pb-5" padded={false}>
+        <Container className="text-center">
+          <h1 className="text-balance font-heading text-3xl text-ink sm:text-4xl">
+            Luxury Menswear in Metro Detroit
+          </h1>
+          <p className="mx-auto mt-2 max-w-3xl text-pretty text-sm leading-6 text-smoke sm:text-base">
+            Shop designer suits, sport coats, shirts, and shoes online, or visit J. Barbaro
+            Clothiers in Clinton Township and Auburn Hills. Explore{" "}
+            <Link href="/tailored-clothing" className="font-semibold text-deep-teal underline">
+              made-to-measure suits and alterations
+            </Link>{" "}
+            or plan{" "}
+            <Link href="/suit-tuxedo-rentals" className="font-semibold text-deep-teal underline">
+              wedding tuxedo and suit rentals
+            </Link>
+            .
+          </p>
+        </Container>
+      </WaveSection>
+
+      <WaveSection
+        topWave="C"
+        background="ivory"
+        contentClassName="pb-12 sm:pb-14 lg:pb-16"
+        padded={false}
+      >
         <Container className="max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12">
           <div
             id="showroom"
-            className="grid scroll-mt-28 gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end"
+            className="grid scroll-mt-28 gap-5 border-t border-ink/12 pt-5 sm:pt-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end"
           >
             <div className="max-w-3xl">
               <Badge variant="teal">Partridge Creek</Badge>
@@ -386,7 +429,7 @@ export default async function HomePage() {
           <ShowroomGallery
             locationName="Partridge Creek"
             photos={partridgeCreekShowroomPhotos}
-            className="mt-8"
+            className="mt-6"
           />
         </Container>
       </WaveSection>

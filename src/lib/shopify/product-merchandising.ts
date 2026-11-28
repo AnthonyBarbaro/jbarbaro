@@ -5,7 +5,7 @@ export type ProductSale = {
   discountPercent: number;
 };
 
-export function getProductSales(product: ShopifyProduct): ProductSale[] {
+export function getProductSales(product: Pick<ShopifyProduct, "variants">): ProductSale[] {
   return product.variants
     .filter((variant) => {
       const price = Number(variant.price.amount);
@@ -27,6 +27,6 @@ export function getProductSales(product: ShopifyProduct): ProductSale[] {
     .sort((left, right) => right.discountPercent - left.discountPercent);
 }
 
-export function getProductSale(product: ShopifyProduct): ProductSale | null {
+export function getProductSale(product: Pick<ShopifyProduct, "variants">): ProductSale | null {
   return getProductSales(product)[0] ?? null;
 }

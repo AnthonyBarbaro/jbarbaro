@@ -331,7 +331,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             )}
           >
             {activeSlide.logo ? (
-              <h1 className="relative -my-8 h-40 w-48 overflow-hidden sm:-my-10 sm:h-48 sm:w-56">
+              <p className="relative -my-8 h-40 w-48 overflow-hidden sm:-my-10 sm:h-48 sm:w-56">
                 <Image
                   src={activeSlide.logo}
                   alt={activeSlide.logoAlt || activeSlide.title}
@@ -339,9 +339,9 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                   sizes="(max-width: 640px) 12rem, 14rem"
                   className="object-contain invert mix-blend-screen"
                 />
-              </h1>
+              </p>
             ) : (
-              <h1
+              <p
                 className={cn(
                   "max-w-5xl text-balance font-heading text-5xl leading-[0.94] tracking-[-0.025em] sm:text-6xl lg:text-7xl",
                   activeSlide.imageHasLogo && "sm:sr-only",
@@ -349,7 +349,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 )}
               >
                 {activeSlide.title}
-              </h1>
+              </p>
             )}
             <p
               className={cn(

@@ -69,6 +69,8 @@ export type ShopifyProductSearchResult = Pick<
   availableSizes: string[];
 };
 
+export type ShopifyCatalogProduct = Omit<ShopifyProduct, "description" | "descriptionHtml" | "reviewSummary">;
+
 export type ShopifyProductPreview = Pick<ShopifyProduct, "id" | "handle" | "title">;
 
 export type ShopifyCollectionPreview = {

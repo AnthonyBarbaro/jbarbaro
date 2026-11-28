@@ -3,65 +3,74 @@
     {
       "slug": "suits",
       "name": "Suits",
+      "seoTitle": "Men’s Designer Suits",
       "shopifyCollectionHandle": "suits",
       "shortDescription": "Business, wedding, and occasion-ready tailoring.",
-      "longDescription": "Shop tailored suits with size and length options, premium fabrics, and expert fit support online or in store."
+      "longDescription": "Shop men’s designer suits for work, weddings, and special occasions. Compare jacket sizes and lengths or try different cuts at a Metro Detroit fitting."
     },
     {
       "slug": "sport-coats",
       "name": "Sport Coats",
+      "seoTitle": "Men’s Sport Coats & Blazers",
       "shopifyCollectionHandle": "sport-jacket",
       "shortDescription": "Versatile jackets for polished everyday dressing.",
-      "longDescription": "Explore sport coats and tailored jackets for work, travel, dinners, and elevated casual wardrobes."
+      "longDescription": "Shop men’s sport coats and blazers for work, travel, and dinner. Pair a solid jacket with dress trousers or wear a textured sport coat with dark denim."
     },
     {
       "slug": "shirts",
       "name": "Shirts",
+      "seoTitle": "Men’s Dress Shirts & Casual Shirts",
       "shopifyCollectionHandle": "shirts",
       "shortDescription": "Dress shirts, casual shirts, and refined knit styles.",
-      "longDescription": "Shop dress shirts, casual shirts, knit shirts, and elevated jersey styles for business and everyday wear."
+      "longDescription": "Shop men’s dress shirts, casual button-downs, and knit shirts. A crisp dress shirt works under a suit, while a softer collar suits a sport coat or open neckline."
     },
     {
       "slug": "pants",
       "name": "Pants",
+      "seoTitle": "Men’s Dress Pants & Casual Trousers",
       "shopifyCollectionHandle": "dress-pants",
       "shortDescription": "Casual and tailored pants organized by waist size.",
-      "longDescription": "Find casual pants and dress pants with clear waist sizing, versatile fabrics, and polished everyday comfort."
+      "longDescription": "Shop men’s dress pants and casual trousers by waist size. Look for a clean drape with dress shoes, or choose a more relaxed cut for everyday wear."
     },
     {
       "slug": "shoes",
       "name": "Shoes",
+      "seoTitle": "Men’s Designer Shoes & Dress Shoes",
       "shopifyCollectionHandle": "shoes",
       "shortDescription": "Premium shoes for tailored and casual wardrobes.",
-      "longDescription": "Shop handcrafted loafers, lace-ups, boots, and sneakers designed to pair seamlessly with suiting and smart casual styling."
+      "longDescription": "Shop men’s dress shoes, loafers, boots, and sneakers. Choose lace-ups for suiting, loafers for a sport coat, or clean sneakers for casual tailoring."
     },
     {
       "slug": "denim",
       "name": "Denim",
+      "seoTitle": "Men’s Designer Denim & Jeans",
       "shopifyCollectionHandle": "denim",
       "shortDescription": "Designer denim with modern silhouettes.",
-      "longDescription": "Explore premium denim with clean washes, comfortable stretch, and versatile fits for everyday wear."
+      "longDescription": "Shop men’s designer jeans in versatile washes and everyday fits. Dark, clean denim pairs easily with a sport coat, knit polo, or casual button-down."
     },
     {
       "slug": "accessories",
       "name": "Accessories",
+      "seoTitle": "Men’s Ties, Pocket Squares & Accessories",
       "shopifyCollectionHandle": "accessories",
       "shortDescription": "Finishing pieces for tailored and casual looks.",
-      "longDescription": "Shop belts, ties, bow ties, pocket squares, socks, braces, scarves, and other finishing details."
+      "longDescription": "Shop men’s ties, bow ties, pocket squares, belts, and socks. Find finishing pieces for business wear, wedding parties, and everyday outfits."
     },
     {
       "slug": "outerwear",
       "name": "Outerwear",
+      "seoTitle": "Men’s Designer Jackets & Outerwear",
       "shopifyCollectionHandle": "outerwear",
       "shortDescription": "Performance-minded outer layers with style.",
-      "longDescription": "From lightweight field jackets to wool overcoats, our outerwear balances weather protection with elevated menswear design."
+      "longDescription": "Shop men’s jackets and outerwear, from lighter everyday layers to coats that fit over a suit. Compare options for commuting, travel, and colder weather."
     },
     {
       "slug": "formalwear",
       "name": "Formalwear",
+      "seoTitle": "Men’s Tuxedos & Black-Tie Formalwear",
       "shopifyCollectionHandle": "tuxedo",
       "shortDescription": "Tuxedos and formal pieces for important occasions.",
-      "longDescription": "Discover tuxedos, formal shirts, vests, and accessories for weddings, black-tie events, and milestone occasions."
+      "longDescription": "Shop men’s tuxedos, formal shirts, vests, and accessories for weddings and black-tie events. Visit a Metro Detroit showroom for help coordinating the full outfit."
     }
   ]
 }

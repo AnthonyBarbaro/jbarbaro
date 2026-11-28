@@ -1,21 +1,20 @@
 "use client";
 
-import { Check, Ruler, Sparkles, X } from "lucide-react";
+import { Check, Ruler, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { FieldLabel, Input, Select } from "@/components/ui/Field";
 import {
   buildFitProfile,
-  FIT_PROFILE_STORAGE_KEY,
   getProductFitRecommendation,
   getProductSizeKind,
-  parseFitProfile,
+  normalizeFitProfileInput,
   type FitBuild,
   type FitProfile,
-  type FitProfileInput,
   type ProductFitRecommendation,
   type ProductSizeKind,
 } from "@/lib/fit-profile";
+import { getStoredSmartFit, saveStoredFitProfile } from "@/lib/fit-profile-storage";
 import type { ShopifyProduct } from "@/lib/shopify/types";
 import { cn } from "@/lib/utils";
 
@@ -69,44 +68,32 @@ function getDraft(profile: FitProfile, kind: ProductSizeKind): FitDraft {
 }
 
 function getEstimateLabel(profile: FitProfile, kind: ProductSizeKind) {
-  if (kind === "waist") return `Waist ${profile.estimate.waist}`;
-  if (kind === "suit") return `Suit ${profile.estimate.suit}`;
-  if (kind === "shirt") return `Shirt ${profile.estimate.dressShirt}`;
-  if (kind === "shoe")
-    return profile.estimate.shoe ? `Shoe ${profile.estimate.shoe}` : "Shoe size not set";
-  return `Top ${profile.estimate.alpha}`;
+  const sizes = {
+    waist: ["Waist", profile.estimate.waist],
+    suit: ["Jacket", profile.estimate.suit],
+    shirt: ["Shirt", profile.estimate.dressShirt],
+    shoe: ["Shoe", profile.estimate.shoe],
+    top: ["Top", profile.estimate.alpha],
+  };
+  const [label, value] = sizes[kind];
+  return value ? `${label} ${value}` : `${label} size not set`;
 }
 
 function buildInputFromDraft(
   draft: FitDraft,
   kind: ProductSizeKind,
   currentProfile: FitProfile | null,
-): FitProfileInput | null {
-  const heightFeet = Number(draft.heightFeet);
-  const heightInches = Number(draft.heightInches);
-  const weightLbs = Number(draft.weightLbs);
+) {
   const knownSize = draft.knownSize.trim() || undefined;
 
-  if (
-    !draft.build ||
-    !Number.isInteger(heightFeet) ||
-    !Number.isInteger(heightInches) ||
-    !Number.isFinite(weightLbs)
-  ) {
-    return null;
-  }
-
-  return {
-    heightFeet,
-    heightInches,
-    weightLbs,
-    build: draft.build,
+  return normalizeFitProfileInput({
+    ...draft,
     knownWaistSize: kind === "waist" ? knownSize : currentProfile?.knownWaistSize,
     knownSuitSize: kind === "suit" ? knownSize : currentProfile?.knownSuitSize,
     knownDressShirtSize: kind === "shirt" ? knownSize : currentProfile?.knownDressShirtSize,
     shoeSize: kind === "shoe" ? knownSize : currentProfile?.shoeSize,
     knownTopSize: kind === "top" ? knownSize : currentProfile?.knownTopSize,
-  };
+  });
 }
 
 export function ProductSmartFitDrawer({
@@ -157,7 +144,7 @@ export function ProductSmartFitDrawer({
       return;
     }
 
-    const storedProfile = parseFitProfile(window.localStorage.getItem(FIT_PROFILE_STORAGE_KEY));
+    const { profile: storedProfile } = getStoredSmartFit();
     const frameId = window.requestAnimationFrame(() => {
       if (storedProfile) {
         setProfile(storedProfile);
@@ -241,7 +228,7 @@ export function ProductSmartFitDrawer({
     }
 
     const nextProfile = buildFitProfile(input);
-    window.localStorage.setItem(FIT_PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+    saveStoredFitProfile(nextProfile);
     setProfile(nextProfile);
     setDraft(getDraft(nextProfile, sizeKind));
     setIsEditing(false);
@@ -269,6 +256,15 @@ export function ProductSmartFitDrawer({
           : sizeKind === "shoe"
             ? "Usual shoe size"
             : "Usual top size";
+  const savedSizes = profile
+    ? [
+        ["Jacket", profile.estimate.suit],
+        ["Dress shirt", profile.estimate.dressShirt],
+        ["Casual top", profile.estimate.alpha],
+        ["Waist", profile.estimate.waist],
+        ["Shoe", profile.estimate.shoe],
+      ].filter(([, value]) => value)
+    : [];
 
   return (
     <>
@@ -327,9 +323,9 @@ export function ProductSmartFitDrawer({
                     : "border-gold/35 bg-gold/10",
                 )}
               >
-                <Sparkles className="mx-auto h-5 w-5 text-deep-teal" />
+                <Ruler className="mx-auto h-5 w-5 text-deep-teal" aria-hidden />
                 <p className="mt-3 text-[10px] font-semibold tracking-[0.16em] text-smoke uppercase">
-                  {recommendedSize ? "Recommended product size" : "Your fit estimate"}
+                  {recommendationIsAvailable ? "Recommended product size" : "Your fit size"}
                 </p>
                 <p className="mt-2 font-heading text-5xl leading-none text-ink">
                   {recommendedSize ?? getEstimateLabel(profile, sizeKind)}
@@ -337,26 +333,14 @@ export function ProductSmartFitDrawer({
                 <p className="mt-3 text-xs leading-5 text-smoke">{recommendationDetail}</p>
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-2">
-                <div className="rounded-md border border-ink/10 bg-stone/60 p-3">
-                  <p className="text-[9px] font-semibold tracking-[0.12em] text-smoke uppercase">
-                    Suit (US)
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-ink">{profile.estimate.suit}</p>
-                </div>
-                <div className="rounded-md border border-ink/10 bg-stone/60 p-3">
-                  <p className="text-[9px] font-semibold tracking-[0.12em] text-smoke uppercase">
-                    Top
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-ink">{profile.estimate.alpha}</p>
-                </div>
-                <div className="rounded-md border border-ink/10 bg-stone/60 p-3">
-                  <p className="text-[9px] font-semibold tracking-[0.12em] text-smoke uppercase">
-                    Waist
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-ink">{profile.estimate.waist}</p>
-                </div>
-              </div>
+              <dl className="mt-5 grid grid-cols-2 gap-2 rounded-lg bg-stone p-3">
+                {savedSizes.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-smoke">{label}</dt>
+                    <dd className="mt-1 break-words text-sm font-semibold text-ink">{value}</dd>
+                  </div>
+                ))}
+              </dl>
 
               {recommendation?.variantId ? (
                 <button
@@ -392,11 +376,39 @@ export function ProductSmartFitDrawer({
           ) : (
             <form onSubmit={handleSubmit}>
               <p className="text-sm leading-6 text-smoke">
-                Answer four quick questions. We&apos;ll compare your estimate with the sizes
-                currently available for this product.
+                Enter your usual size, or add all four measurements below to estimate it.
               </p>
 
               <div className="mt-6 grid grid-cols-2 gap-4">
+                <div className="col-span-2">
+                  <FieldLabel htmlFor="product-fit-known-size">
+                    {usualSizeLabel} (optional)
+                  </FieldLabel>
+                  <Input
+                    id="product-fit-known-size"
+                    value={draft.knownSize}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, knownSize: event.target.value }))
+                    }
+                    className="mt-2 min-h-12 bg-white"
+                    placeholder={
+                      sizeKind === "waist"
+                        ? "For example, 34"
+                        : sizeKind === "suit"
+                          ? "For example, 40L / 42L"
+                          : sizeKind === "shirt"
+                            ? "For example, 16 x 36/37"
+                            : "Add a size you already wear"
+                    }
+                  />
+                  <p className="mt-2 text-xs leading-5 text-smoke">
+                    {sizeKind === "suit"
+                      ? "Enter your usual US jacket sizes, preferred size first. We’ll convert them for European sizing."
+                      : sizeKind === "shirt"
+                        ? "Include neck and sleeve length if you know both."
+                        : "If you know it, this takes priority over the estimate."}
+                  </p>
+                </div>
                 <div>
                   <FieldLabel htmlFor="product-fit-height-feet">Height (feet)</FieldLabel>
                   <Select
@@ -406,7 +418,6 @@ export function ProductSmartFitDrawer({
                       setDraft((current) => ({ ...current, heightFeet: event.target.value }))
                     }
                     className="mt-2 min-h-12 bg-white"
-                    required
                   >
                     <option value="">Feet</option>
                     {[4, 5, 6, 7].map((feet) => (
@@ -425,7 +436,6 @@ export function ProductSmartFitDrawer({
                       setDraft((current) => ({ ...current, heightInches: event.target.value }))
                     }
                     className="mt-2 min-h-12 bg-white"
-                    required
                   >
                     <option value="">Inches</option>
                     {Array.from({ length: 12 }, (_, index) => index).map((inches) => (
@@ -449,7 +459,6 @@ export function ProductSmartFitDrawer({
                     }
                     className="mt-2 min-h-12 bg-white"
                     placeholder="For example, 180"
-                    required
                   />
                 </div>
                 <div className="col-span-2">
@@ -464,7 +473,6 @@ export function ProductSmartFitDrawer({
                       }))
                     }
                     className="mt-2 min-h-12 bg-white"
-                    required
                   >
                     <option value="">Select your build</option>
                     {BUILD_OPTIONS.map((option) => (
@@ -474,38 +482,14 @@ export function ProductSmartFitDrawer({
                     ))}
                   </Select>
                 </div>
-                <div className="col-span-2">
-                  <FieldLabel htmlFor="product-fit-known-size">
-                    {usualSizeLabel} (optional)
-                  </FieldLabel>
-                  <Input
-                    id="product-fit-known-size"
-                    value={draft.knownSize}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, knownSize: event.target.value }))
-                    }
-                    className="mt-2 min-h-12 bg-white"
-                    placeholder={
-                      sizeKind === "waist"
-                        ? "For example, 34"
-                        : sizeKind === "suit"
-                          ? "For example, 40L"
-                          : "Add a size you already wear"
-                    }
-                  />
-                  <p className="mt-2 text-xs leading-5 text-smoke">
-                    {sizeKind === "suit"
-                      ? "Enter your usual US jacket size. We’ll convert it when this product uses European sizing."
-                      : "If you know it, this takes priority over the estimate."}
-                  </p>
-                </div>
               </div>
 
               <button
                 type="submit"
-                className="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-ink px-5 text-sm font-semibold tracking-[0.08em] text-white uppercase transition-colors hover:border-deep-teal hover:bg-deep-teal focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/30"
+                disabled={!buildInputFromDraft(draft, sizeKind, profile)}
+                className="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-ink px-5 text-sm font-semibold tracking-[0.08em] text-white uppercase transition-colors hover:border-deep-teal hover:bg-deep-teal focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/30 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-ink/15 disabled:text-smoke"
               >
-                <Sparkles className="h-4 w-4" />
+                <Ruler className="h-4 w-4" aria-hidden />
                 Show my recommended size
               </button>
 

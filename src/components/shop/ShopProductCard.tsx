@@ -12,11 +12,11 @@ import {
 } from "@/lib/fit-profile";
 import { getProductSales } from "@/lib/shopify/product-merchandising";
 import { getProductDisplayCategory } from "@/lib/shopify/product-title-presentation";
-import type { ShopifyProduct } from "@/lib/shopify/types";
+import type { ShopifyCatalogProduct } from "@/lib/shopify/types";
 import { cn, formatMoney } from "@/lib/utils";
 
 type ShopProductCardProps = {
-  product: ShopifyProduct;
+  product: ShopifyCatalogProduct;
   fitProfile?: FitProfile | null;
   imagePresentation?: "default" | "filled";
   imageSizes?: string;
@@ -25,7 +25,7 @@ type ShopProductCardProps = {
   headingLevel?: "h2" | "h3" | "h4";
 };
 
-function getSecondaryImage(product: ShopifyProduct) {
+function getSecondaryImage(product: ShopifyCatalogProduct) {
   return (
     product.images.find((image) => image.url !== product.featuredImage?.url) ??
     product.images[1] ??

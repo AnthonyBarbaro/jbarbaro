@@ -1,3 +1,4 @@
+import { getProductOptionPresentation } from "@/lib/shopify/product-option-presentation";
 import type { ShopifyProduct, ShopifyProductVariant } from "@/lib/shopify/types";
 
 export const FIT_PROFILE_STORAGE_KEY = "jbarbaro_fit_profile_v1";
@@ -48,6 +49,7 @@ export type FitProduct = Pick<
 export type ProductFitRecommendation = {
   label: string;
   variantId: string | null;
+  shirtOptionNames?: string[];
   suit?: {
     savedLabel: string;
     productSizeSystem: SuitSizeSystem;
@@ -71,6 +73,16 @@ const jacketLengthLabels: Record<FitEstimate["jacketLength"], string[]> = {
   XL: ["XL", "Extra Long"],
 };
 const fitBuildValues: FitBuild[] = ["slim", "average", "athletic", "broad", "full"];
+const alphaSizeAliases = new Map(
+  [
+    ["XS", "X-Small", "Extra Small"],
+    ["S", "Small"],
+    ["M", "Medium"],
+    ["L", "Large"],
+    ["XL", "X-Large", "Extra Large"],
+    ["XXL", "2XL", "XX-Large", "Double Extra Large"],
+  ].flatMap((names) => names.map((name) => [normalizeSizeToken(name), names] as const)),
+);
 // These makers use the EU jacket scale in the verified Shopify sport-coat inventory.
 // New products should prefer an explicit "Sizing: EU" tag instead of relying on this fallback.
 const verifiedEuropeanJacketVendors = new Set(["canali", "latorre", "sand triluxe apparel group"]);
@@ -101,6 +113,22 @@ function cleanStoredSize(value: unknown) {
   return typeof value === "string" ? cleanKnownSize(value) : undefined;
 }
 
+function splitSizeOptions(value: string) {
+  return value
+    .split("/")
+    .map((size) => size.trim())
+    .filter(Boolean);
+}
+
+function parseDressShirtSize(value: string) {
+  const match = value
+    .trim()
+    .match(
+      /^(\d+(?:\.\d+)?)\s*(?:[x×]|\/(?=\s*\d+(?:\.\d+)?\s*[-–]))\s*(\d+(?:\.\d+)?(?:\s*[/–-]\s*\d+(?:\.\d+)?)?)$/i,
+    );
+  return match ? { neck: match[1], sleeve: match[2].replace(/\s*[/–-]\s*/g, "/") } : null;
+}
+
 function isFitBuild(value: unknown): value is FitBuild {
   return typeof value === "string" && fitBuildValues.includes(value as FitBuild);
 }
@@ -115,7 +143,7 @@ function toFiniteNumber(value: unknown) {
   return Number.isFinite(numberValue) ? numberValue : null;
 }
 
-function normalizeStoredFitInput(value: unknown): FitProfileInput | null {
+export function normalizeFitProfileInput(value: unknown): FitProfileInput | null {
   if (!value || typeof value !== "object") {
     return null;
   }
@@ -511,12 +539,21 @@ function resolveProductSuitFit(product: FitProduct, suitSize: string, availableO
   };
 }
 
+function resolveProductSuitSizes(product: FitProduct, suitSize: string, availableOnly = true) {
+  return splitSizeOptions(suitSize)
+    .map((size) => resolveProductSuitFit(product, size, availableOnly))
+    .filter((fit) => fit !== null);
+}
+
 export function findProductSuitVariant(
   product: FitProduct,
   suitSize: string,
   availableOnly = true,
 ) {
-  return resolveProductSuitFit(product, suitSize, availableOnly)?.variant ?? null;
+  return (
+    resolveProductSuitSizes(product, suitSize, availableOnly).find((fit) => fit.variant)?.variant ??
+    null
+  );
 }
 
 function getJacketLength(heightInches: number): FitEstimate["jacketLength"] {
@@ -565,42 +602,23 @@ function getAlphaSize(chest: number) {
 
 function getRecommendedSizes(estimate: FitEstimate) {
   const sizes = new Set<string>();
-  const lengthLabels = jacketLengthLabels[estimate.jacketLength];
-
-  if (estimate.suit) {
-    sizes.add(estimate.suit);
-  }
-
-  if (estimate.jacketChest > 0) {
-    sizes.add(String(estimate.jacketChest));
-    for (const label of lengthLabels) {
-      sizes.add(`${estimate.jacketChest}${label}`);
-      sizes.add(`${estimate.jacketChest} ${label}`);
+  for (const suitSize of splitSizeOptions(estimate.suit)) {
+    sizes.add(suitSize);
+    const parsed = parseSuitSize(suitSize);
+    if (parsed) {
+      sizes.add(parsed.chest);
+      for (const label of jacketLengthLabels[parsed.length]) {
+        sizes.add(`${parsed.chest}${label}`);
+        sizes.add(`${parsed.chest} ${label}`);
+      }
     }
   }
 
-  for (const alphaSize of estimate.alpha.split("/")) {
-    const trimmed = alphaSize.trim();
+  for (const size of getAlphaSizeAliases(estimate.alpha)) sizes.add(size);
 
-    if (!trimmed) {
-      continue;
-    }
-
-    sizes.add(trimmed);
-
-    if (trimmed === "S") sizes.add("Small");
-    if (trimmed === "M") sizes.add("Medium");
-    if (trimmed === "L") sizes.add("Large");
-    if (trimmed === "XL") sizes.add("X-Large");
-    if (trimmed === "XXL") sizes.add("XX-Large");
-    if (trimmed.toLowerCase() === "small") sizes.add("S");
-    if (trimmed.toLowerCase() === "medium") sizes.add("M");
-    if (trimmed.toLowerCase() === "large") sizes.add("L");
-    if (trimmed.toLowerCase() === "x-large") sizes.add("XL");
-    if (trimmed.toLowerCase() === "xx-large") sizes.add("XXL");
-  }
-
-  for (const neck of estimate.dressShirt.split(" x ")[0]?.split("/") ?? []) {
+  for (const neck of splitSizeOptions(
+    parseDressShirtSize(estimate.dressShirt)?.neck ?? estimate.dressShirt,
+  )) {
     if (neck.trim()) {
       sizes.add(neck.trim());
     }
@@ -687,36 +705,30 @@ export function buildFitProfile(input: FitProfileInput): FitProfile {
       )
     : 0;
   const waist = hasCompleteMeasurements ? `${waistPrimary}/${Math.min(56, waistPrimary + 1)}` : "";
-  const rawKnownSuitSize = cleanKnownSize(input.knownSuitSize);
-  const rawParsedKnownSuitSize = rawKnownSuitSize ? parseSuitSize(rawKnownSuitSize) : null;
-  const normalizedKnownSuitChest =
-    rawParsedKnownSuitSize?.sizeSystem === "EU"
-      ? convertEuJacketChestToUs(rawParsedKnownSuitSize.chest)
-      : rawParsedKnownSuitSize?.chest;
-  const knownSuitSize =
-    rawParsedKnownSuitSize && normalizedKnownSuitChest
-      ? `${normalizedKnownSuitChest}${rawParsedKnownSuitSize.length}`
-      : rawKnownSuitSize;
+  const knownSuitSizes = splitSizeOptions(cleanKnownSize(input.knownSuitSize) ?? "").map((size) => {
+    const parsed = parseSuitSize(size);
+    if (!parsed) return size;
+    const usChest =
+      parsed.sizeSystem === "EU" ? convertEuJacketChestToUs(parsed.chest) : parsed.chest;
+    return usChest ? `${usChest}${parsed.length}` : size;
+  });
+  const knownSuitSize = knownSuitSizes.join(" / ") || undefined;
   const knownTopSize = cleanKnownSize(input.knownTopSize);
-  const knownDressShirtSize = cleanKnownSize(input.knownDressShirtSize);
+  const enteredDressShirtSize = cleanKnownSize(input.knownDressShirtSize);
+  const shirtMeasurements = parseDressShirtSize(enteredDressShirtSize ?? "");
+  const knownDressShirtSize = shirtMeasurements
+    ? `${shirtMeasurements.neck} x ${shirtMeasurements.sleeve}`
+    : enteredDressShirtSize;
   const knownWaistSize = cleanKnownSize(input.knownWaistSize);
   const shoeSize = cleanKnownSize(input.shoeSize);
-  const parsedKnownSuitSize = knownSuitSize ? parseSuitSize(knownSuitSize) : null;
-  const numericKnownSuitSize =
-    knownSuitSize && /^\d+(?:\.\d+)?$/.test(knownSuitSize) ? knownSuitSize : null;
-  const resolvedJacketChest = Number.parseFloat(
-    parsedKnownSuitSize?.chest ?? numericKnownSuitSize ?? String(chest),
+  const suitSizes = knownSuitSizes.map((size) =>
+    /^\d+(?:\.\d+)?$/.test(size) ? `${size}${jacketLength}` : size,
   );
-  const resolvedJacketLength = parsedKnownSuitSize?.length ?? jacketLength;
-  const resolvedSuitSize = parsedKnownSuitSize
-    ? parsedKnownSuitSize.label
-    : numericKnownSuitSize
-      ? `${numericKnownSuitSize}${resolvedJacketLength}`
-      : knownSuitSize || (chest > 0 ? `${chest}${jacketLength}` : "");
+  const primarySuit = parseSuitSize(suitSizes[0] ?? "");
   const estimate: FitEstimate = {
-    suit: resolvedSuitSize,
-    jacketChest: resolvedJacketChest,
-    jacketLength: resolvedJacketLength,
+    suit: suitSizes.join(" / ") || (chest > 0 ? `${chest}${jacketLength}` : ""),
+    jacketChest: primarySuit ? Number(primarySuit.chest) : chest,
+    jacketLength: primarySuit?.length ?? jacketLength,
     alpha: knownTopSize || (chest > 0 ? getAlphaSize(chest) : ""),
     dressShirt:
       knownDressShirtSize ||
@@ -751,7 +763,7 @@ export function parseFitProfile(value: string | null): FitProfile | null {
   }
 
   try {
-    const normalizedInput = normalizeStoredFitInput(JSON.parse(value));
+    const normalizedInput = normalizeFitProfileInput(JSON.parse(value));
 
     return normalizedInput ? buildFitProfile(normalizedInput) : null;
   } catch {
@@ -794,25 +806,9 @@ export function getProductFitMatches(product: FitProduct, fitSizes: string[]) {
 function getAlphaSizeAliases(value: string) {
   const sizes = new Set<string>();
 
-  for (const alphaSize of value.split("/")) {
-    const trimmed = alphaSize.trim();
-
-    if (!trimmed) {
-      continue;
-    }
-
-    sizes.add(trimmed);
-
-    if (trimmed === "S") sizes.add("Small");
-    if (trimmed === "M") sizes.add("Medium");
-    if (trimmed === "L") sizes.add("Large");
-    if (trimmed === "XL") sizes.add("X-Large");
-    if (trimmed === "XXL") sizes.add("XX-Large");
-    if (trimmed.toLowerCase() === "small") sizes.add("S");
-    if (trimmed.toLowerCase() === "medium") sizes.add("M");
-    if (trimmed.toLowerCase() === "large") sizes.add("L");
-    if (trimmed.toLowerCase() === "x-large") sizes.add("XL");
-    if (trimmed.toLowerCase() === "xx-large") sizes.add("XXL");
+  for (const size of splitSizeOptions(value)) {
+    sizes.add(size);
+    for (const alias of alphaSizeAliases.get(normalizeSizeToken(size)) ?? []) sizes.add(alias);
   }
 
   return Array.from(sizes);
@@ -829,19 +825,22 @@ export function getProfileSizesForProduct(product: FitProduct, profile: FitProfi
   }
 
   if (kind === "suit") {
-    const suitSize = parseSuitSize(profile.estimate.suit);
-    return suitSize
-      ? [suitSize.chest]
+    const chestSizes = splitSizeOptions(profile.estimate.suit).flatMap((size) => {
+      const suitSize = parseSuitSize(size);
+      return suitSize ? [suitSize.chest] : [];
+    });
+    return chestSizes.length > 0
+      ? chestSizes
       : profile.estimate.jacketChest > 0
         ? [String(profile.estimate.jacketChest)]
         : [];
   }
 
   if (kind === "shirt") {
-    return (profile.estimate.dressShirt.split(" x ")[0] ?? "")
-      .split("/")
-      .map((size) => size.trim())
-      .filter(Boolean);
+    const neckSizes = splitSizeOptions(
+      parseDressShirtSize(profile.estimate.dressShirt)?.neck ?? profile.estimate.dressShirt,
+    );
+    return [...neckSizes, ...getAlphaSizeAliases(profile.estimate.alpha)];
   }
 
   if (kind === "shoe") {
@@ -851,15 +850,72 @@ export function getProfileSizesForProduct(product: FitProduct, profile: FitProfi
   return getAlphaSizeAliases(profile.estimate.alpha);
 }
 
+function getKnownDressShirtMatches(product: FitProduct, profile: FitProfile) {
+  const requested = parseDressShirtSize(profile.knownDressShirtSize ?? "");
+  if (!requested) return null;
+
+  const requestedSleeves = splitSizeOptions(requested.sleeve).map(Number);
+  const presentation = getProductOptionPresentation(product);
+  const variantsWithSleeves = product.variants.flatMap((variant) => {
+    const neckOption =
+      variant.selectedOptions.find((option) =>
+        /\b(?:neck|collar)\b/i.test(presentation.getLabel(option.name)),
+      ) ??
+      variant.selectedOptions.find(
+        (option) =>
+          /size/i.test(option.name) && !/\bsleeve\b/i.test(presentation.getLabel(option.name)),
+      );
+    if (!neckOption) return [];
+
+    const sleeveOption = variant.selectedOptions.find((option) =>
+      /\bsleeve\b/i.test(presentation.getLabel(option.name)),
+    );
+    const combined = parseDressShirtSize(neckOption.value);
+    const sleeve =
+      combined?.sleeve ??
+      (sleeveOption
+        ? presentation
+            .getValue(sleeveOption.name, sleeveOption.value)
+            .replace(/\s*[/–-]\s*/g, "/")
+            .trim()
+        : "");
+    if (!sleeve) return [];
+
+    return [
+      {
+        variant,
+        neck: combined?.neck ?? neckOption.value,
+        sleeve,
+        optionNames: [neckOption.name, ...(sleeveOption ? [sleeveOption.name] : [])],
+      },
+    ];
+  });
+  if (variantsWithSleeves.length === 0) return null;
+
+  return variantsWithSleeves.filter(({ variant, neck, sleeve }) => {
+    if (!variant.availableForSale || Number(neck) !== Number(requested.neck)) return false;
+    const sleeves = splitSizeOptions(sleeve).map(Number);
+    return sleeves.length === 1
+      ? requestedSleeves.includes(sleeves[0])
+      : requestedSleeves.length === 1
+        ? sleeves.includes(requestedSleeves[0])
+        : sleeves.length === requestedSleeves.length &&
+          sleeves.every((size) => requestedSleeves.includes(size));
+  });
+}
+
 export function getProductFitMatchesForProfile(product: FitProduct, profile: FitProfile) {
-  if (getProductSizeKind(product) === "suit") {
-    const resolution = resolveProductSuitFit(product, profile.estimate.suit);
+  const kind = getProductSizeKind(product);
+  if (kind === "suit") {
+    const fits = resolveProductSuitSizes(product, profile.estimate.suit);
+    return Array.from(new Set(fits.flatMap((fit) => (fit.variant ? [fit.productLabel] : []))));
+  }
 
-    if (!resolution?.variant) {
-      return [];
+  if (kind === "shirt") {
+    const matches = getKnownDressShirtMatches(product, profile);
+    if (matches) {
+      return Array.from(new Set(matches.map(({ neck, sleeve }) => `${neck} x ${sleeve}`)));
     }
-
-    return [resolution.productLabel];
   }
 
   return getProductFitMatches(product, getProfileSizesForProduct(product, profile));
@@ -892,7 +948,8 @@ export function getProductFitRecommendation(
   const sizeKind = getProductSizeKind(product);
 
   if (sizeKind === "suit") {
-    const resolution = resolveProductSuitFit(product, profile.estimate.suit);
+    const fits = resolveProductSuitSizes(product, profile.estimate.suit);
+    const resolution = fits.find((fit) => fit.variant) ?? fits[0];
 
     if (!resolution) {
       return null;
@@ -910,6 +967,22 @@ export function getProductFitRecommendation(
     };
   }
 
+  if (sizeKind === "shirt") {
+    const matches = getKnownDressShirtMatches(product, profile);
+    if (matches) {
+      const match =
+        matches.find(({ neck, sleeve }) => `${neck} x ${sleeve}` === profile.knownDressShirtSize) ??
+        matches[0];
+      return match
+        ? {
+            label: `${match.neck} x ${match.sleeve}`,
+            variantId: match.variant.id,
+            shirtOptionNames: match.optionNames,
+          }
+        : { label: profile.estimate.dressShirt, variantId: null };
+    }
+  }
+
   const exactMatches = getProductFitMatches(product, getProfileSizesForProduct(product, profile));
   const exactSize = exactMatches[0];
 
@@ -925,6 +998,14 @@ export function getProductFitRecommendation(
       };
     }
   }
+
+  const knownSize = {
+    waist: profile.knownWaistSize,
+    shirt: profile.knownDressShirtSize,
+    shoe: profile.shoeSize,
+    top: profile.knownTopSize,
+  }[sizeKind];
+  if (knownSize) return { label: knownSize, variantId: null };
 
   const target = getNumericTarget(profile, sizeKind);
 

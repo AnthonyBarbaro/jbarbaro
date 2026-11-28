@@ -407,9 +407,9 @@ export const defaultNavigation: NavigationContent = {
 };
 
 export const defaultHomePage: HomePageContent = {
-  metaTitle: `${SITE_NAME} | Classic Tailoring & Luxury Menswear`,
+  metaTitle: `${SITE_NAME} | Luxury Menswear`,
   metaDescription:
-    "Shop live menswear, browse designer categories, and book a private fitting at J. Barbaro Clothiers in Metro Detroit.",
+    "Shop designer suits, shirts, shoes, and formalwear from Canali, Eton, and more. Book a fitting at J. Barbaro Clothiers in Metro Detroit.",
   heroImage: heroSlides[0].image,
   heroTitle: "Luxury Menswear, Tailored Around You",
   heroDescription:
@@ -735,14 +735,14 @@ export const defaultSchedulePage: SchedulePageContent = {
 };
 
 export const defaultRentalsPage: RentalsPageContent = {
-  metaTitle: "Wedding Suits & Tuxedos",
+  metaTitle: "Wedding Tuxedo & Suit Rentals in Metro Detroit",
   metaDescription:
-    "Explore tuxedo and wedding suit rentals or purchases at J. Barbaro Clothiers. View catalogs and register your wedding party.",
+    "Rent or buy groom and groomsmen suits and tuxedos in Metro Detroit. Browse styles, plan fittings, and register your wedding party with J. Barbaro Clothiers.",
   heroImage: "/images/remote/www.barbaroformalwear.com/wp-content/uploads/2024/02/h3lg.jpg",
   hero: {
-    title: "Rent or Purchase a Formal Look That Fits Perfectly",
+    title: "Wedding Tuxedo & Suit Rentals",
     description:
-      "Build your wedding party style with expert fit guidance, coordinated accessories, and a polished final presentation.",
+      "Rent or buy suits and tuxedos for your wedding party in Metro Detroit. We’ll help coordinate the groom’s look, groomsmen fittings, and accessories.",
     ctaPrimary: { label: "Register Your Wedding", href: "/register-your-wedding" },
     ctaSecondary: { label: "Book Formalwear Appointment", href: "/schedule-appointment" },
   },
@@ -875,7 +875,7 @@ export const defaultForMenPage: ForMenPageContent = {
 };
 
 export const defaultLocationsPageContent: LocationsPageContent = {
-  metaTitle: "Store Locations",
+  metaTitle: "Metro Detroit Menswear Stores",
   metaDescription:
     "Visit J. Barbaro Clothiers at The Mall at Partridge Creek and Great Lakes Crossing Outlet in Metro Detroit.",
   hero: {
@@ -895,12 +895,12 @@ export const defaultLocationsPageContent: LocationsPageContent = {
 };
 
 export const defaultTailoredPage: TailoredPageContent = {
-  metaTitle: "Tailored Clothing & Made-to-Measure Fittings",
+  metaTitle: "Made-to-Measure Suits & Alterations in Metro Detroit",
   metaDescription:
-    "Try on menswear, get fitted in store, or bring in a garment for alterations at J. Barbaro Clothiers. Explore made-to-measure options and book a fitting.",
-  heroTitle: "Tailored Clothing",
+    "Book a made-to-measure suit fitting or bring in a garment for alterations at J. Barbaro Clothiers at Partridge Creek in Clinton Township, MI.",
+  heroTitle: "Made-to-Measure Suits & Alterations",
   heroDescription:
-    "Come in to try on suits and sport coats, get measured for something new, or have a favorite piece altered.",
+    "Visit our Partridge Creek showroom in Clinton Township to try on suits and sport coats, get measured for a made-to-measure garment, or have a favorite piece altered.",
   heroCtaPrimary: { label: "Book a Fitting", href: "/schedule-appointment" },
   heroCtaSecondary: { label: "Choose Your Location", href: "/locations" },
   heroHighlights: [

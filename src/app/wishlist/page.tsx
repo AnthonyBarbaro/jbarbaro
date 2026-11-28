@@ -1,16 +1,13 @@
-import type { Metadata } from "next";
-
 import { WishlistClient } from "@/components/shop/WishlistClient";
 import { Container } from "@/components/ui/Container";
+import { buildMetadata, noIndex } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Your Wishlist | J. Barbaro Clothiers",
+export const metadata = buildMetadata({
+  title: "Your Wishlist",
   description: "Return to the J. Barbaro menswear pieces you saved for later.",
-  robots: {
-    index: false,
-    follow: true,
-  },
-};
+  path: "/wishlist",
+  robots: noIndex,
+});
 
 export default function WishlistPage() {
   return (

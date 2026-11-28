@@ -7,15 +7,12 @@ import { createPortal } from "react-dom";
 
 import { AddToCartButton } from "@/components/shop/AddToCartButton";
 import {
-  FIT_PROFILE_STORAGE_KEY,
-  isSmartFitPreferenceEnabled,
-  SMART_FIT_ENABLED_STORAGE_KEY,
   getProductFitRecommendation,
   getUsJacketEquivalentLabel,
   isProductJacketLengthOption,
-  parseFitProfile,
   type SuitSizeSystem,
 } from "@/lib/fit-profile";
+import { getStoredSmartFit } from "@/lib/fit-profile-storage";
 import { openShopifyCartDrawer } from "@/lib/shopify/cart-events";
 import { getProductOptionPresentation } from "@/lib/shopify/product-option-presentation";
 import type { ShopifyProduct, ShopifyProductVariant } from "@/lib/shopify/types";
@@ -264,14 +261,9 @@ export function QuickAddProduct({
   }, [isOpen]);
 
   function openQuickAdd() {
-    const smartFitEnabled = isSmartFitPreferenceEnabled(
-      window.localStorage.getItem(SMART_FIT_ENABLED_STORAGE_KEY),
-    );
-    const storedProfile = smartFitEnabled
-      ? parseFitProfile(window.localStorage.getItem(FIT_PROFILE_STORAGE_KEY))
-      : null;
-    const storedRecommendation = storedProfile
-      ? getProductFitRecommendation(fitProduct, storedProfile)
+    const { enabled, profile } = getStoredSmartFit();
+    const storedRecommendation = enabled && profile
+      ? getProductFitRecommendation(fitProduct, profile)
       : null;
     const activePreferredVariantId = [preferredVariantId, storedRecommendation?.variantId].find(
       (variantId) =>

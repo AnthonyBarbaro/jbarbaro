@@ -16,6 +16,8 @@ export const metadata = buildMetadata({
   title: rentalsPage.metaTitle,
   description: rentalsPage.metaDescription,
   path: "/suit-tuxedo-rentals",
+  image: rentalsPage.heroImage,
+  imageAlt: "Wedding suits and tuxedos at J. Barbaro Clothiers",
 });
 
 export default function SuitTuxedoRentalsPage() {
@@ -175,6 +177,12 @@ export default function SuitTuxedoRentalsPage() {
                 className="mt-4 inline-flex text-xs font-semibold tracking-[0.14em] text-deep-teal uppercase hover:text-ink"
               >
                 {rentalsPage.closingCard.footerLinkLabel} →
+              </Link>
+              <Link
+                href="/blog/wedding-tuxedo-planning-timeline"
+                className="mt-4 block text-sm font-semibold text-deep-teal underline"
+              >
+                When to schedule wedding tuxedo fittings
               </Link>
             </CardContent>
           </Card>

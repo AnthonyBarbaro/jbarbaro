@@ -1,3 +1,4 @@
+import { siteSettings } from "@/data/site-settings";
 import { SITE_NAME } from "@/lib/constants";
 import { absoluteUrl } from "@/lib/seo";
 import type { Location } from "@/types/site";
@@ -103,7 +104,10 @@ export function clothingStoreJsonLd(location: Location) {
     name: `${location.brand || SITE_NAME} - ${location.name}`,
     url: absoluteUrl(`/location/${location.slug}`),
     telephone: location.phone,
+    description: location.searchDescription,
     image: location.photo && location.photoLabel === "Storefront" ? absoluteUrl(location.photo) : undefined,
+    branchOf: { "@id": absoluteUrl("/#organization") },
+    hasMap: `https://maps.google.com/?q=${encodeURIComponent(location.address)}`,
     address: {
       "@type": "PostalAddress",
       addressCountry: "US",
@@ -127,19 +131,10 @@ export function websiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": absoluteUrl("/#website"),
-    name: SITE_NAME,
+    name: siteSettings.siteName || SITE_NAME,
+    alternateName: "J. Barbaro",
     url: absoluteUrl("/"),
-    publisher: {
-      "@id": absoluteUrl("/#organization"),
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${absoluteUrl("/shop")}?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+    publisher: { "@id": absoluteUrl("/#organization") },
   };
 }
 
@@ -181,13 +176,10 @@ export function articleJsonLd({
     datePublished: publishedAt,
     dateModified: updatedAt || publishedAt,
     author: {
-      "@type": "Person",
+      "@type": author.startsWith("J. Barbaro") ? "Organization" : "Person",
       name: author,
     },
-    publisher: {
-      "@type": "Organization",
-      name: SITE_NAME,
-    },
+    publisher: { "@id": absoluteUrl("/#organization") },
     image: absoluteUrl(image),
     mainEntityOfPage: absoluteUrl(path),
   };

@@ -25,7 +25,6 @@ import {
   Search,
   Shirt,
   SlidersHorizontal,
-  Sparkles,
   Square,
   X,
 } from "lucide-react";
@@ -39,26 +38,33 @@ import { FieldLabel, Input, Select } from "@/components/ui/Field";
 import { getScrollBehavior } from "@/lib/accessibility";
 import {
   buildFitProfile,
-  FIT_PROFILE_STORAGE_KEY,
-  isSmartFitPreferenceEnabled,
   SMART_FIT_ENABLED_STORAGE_KEY,
   getProductSizeKind,
   getProductFitMatchesForProfile,
-  parseFitProfile,
+  normalizeFitProfileInput,
   type FitBuild,
   type FitEstimate,
   type FitProfile,
   type FitProfileInput,
   type ProductSizeKind,
 } from "@/lib/fit-profile";
+import { getStoredSmartFit, saveStoredFitProfile, subscribeToSmartFit } from "@/lib/fit-profile-storage";
+import {
+  catalogFilterParams,
+  catalogPageCount,
+  catalogPageHref,
+  catalogPageSize,
+  readCatalogPage,
+} from "@/lib/shopify/catalog-pagination";
 import { getProductSale } from "@/lib/shopify/product-merchandising";
-import type { ShopifyProduct } from "@/lib/shopify/types";
+import type { ShopifyCatalogProduct } from "@/lib/shopify/types";
 import { cn, formatMoney } from "@/lib/utils";
 
 type ShopCatalogClientProps = {
-  products: ShopifyProduct[];
-  bestSellers?: ShopifyProduct[];
-  newArrivals?: ShopifyProduct[];
+  catalogPath: string;
+  products: ShopifyCatalogProduct[];
+  bestSellers?: ShopifyCatalogProduct[];
+  newArrivals?: ShopifyCatalogProduct[];
   productHeadingLevel?: "h2" | "h3" | "h4";
   showTopPicks?: boolean;
   topPicksPriceLimit?: number;
@@ -117,23 +123,6 @@ const sortLabels: Record<SortOption, string> = {
 };
 const availabilityOptions: AvailabilityOption[] = ["all", "in-stock", "sold-out"];
 const priceOptions: PriceOption[] = ["all", "under-100", "100-250", "250-500", "500-plus"];
-const controlledShopSearchParams = [
-  "q",
-  "sort",
-  "availability",
-  "price",
-  "category",
-  "brand",
-  "size-shirt",
-  "size-suit",
-  "size-waist",
-  "size-shoe",
-  "size-top",
-  "length",
-  "color",
-  "fit",
-  "top",
-] as const;
 const sizeGroupDefinitions: Array<{
   kind: ProductSizeKind;
   label: string;
@@ -234,11 +223,11 @@ function getFitDisplayValue(value?: string, fallback = "Not set") {
   return trimmed;
 }
 
-function getProductPrice(product: ShopifyProduct) {
+function getProductPrice(product: ShopifyCatalogProduct) {
   return Number(product.priceRange.minVariantPrice.amount);
 }
 
-function getProductPriceLabel(product: ShopifyProduct) {
+function getProductPriceLabel(product: ShopifyCatalogProduct) {
   const minimum = product.priceRange.minVariantPrice;
   const maximum = product.priceRange.maxVariantPrice;
   const minimumLabel = formatMoney(minimum.amount, minimum.currencyCode);
@@ -250,7 +239,7 @@ function getProductPriceLabel(product: ShopifyProduct) {
   return `${minimumLabel} – ${formatMoney(maximum.amount, maximum.currencyCode)}`;
 }
 
-function matchesPriceFilter(product: ShopifyProduct, priceFilter: PriceOption) {
+function matchesPriceFilter(product: ShopifyCatalogProduct, priceFilter: PriceOption) {
   const price = getProductPrice(product);
 
   switch (priceFilter) {
@@ -267,7 +256,7 @@ function matchesPriceFilter(product: ShopifyProduct, priceFilter: PriceOption) {
   }
 }
 
-function matchesAvailability(product: ShopifyProduct, availability: AvailabilityOption) {
+function matchesAvailability(product: ShopifyCatalogProduct, availability: AvailabilityOption) {
   const inStock = product.variants.some((variant) => variant.availableForSale);
 
   if (availability === "in-stock") {
@@ -282,7 +271,7 @@ function matchesAvailability(product: ShopifyProduct, availability: Availability
 }
 
 function matchesVariantSelections(
-  product: ShopifyProduct,
+  product: ShopifyCatalogProduct,
   selections: Array<{ optionName: string; selectedValues: string[] }>,
   requireAvailable = false,
 ) {
@@ -309,7 +298,7 @@ function matchesVariantSelections(
   );
 }
 
-function formatSearchText(product: ShopifyProduct) {
+function formatSearchText(product: ShopifyCatalogProduct) {
   return [
     product.title,
     product.vendor,
@@ -324,7 +313,7 @@ function formatSearchText(product: ShopifyProduct) {
     .toLowerCase();
 }
 
-function getOptionValues(products: ShopifyProduct[], optionName: string) {
+function getOptionValues(products: ShopifyCatalogProduct[], optionName: string) {
   return Array.from(
     new Set(
       products.flatMap((product) =>
@@ -348,7 +337,7 @@ function isFacetableColorValue(value: string) {
   );
 }
 
-function getProductColorValues(product: ShopifyProduct) {
+function getProductColorValues(product: ShopifyCatalogProduct) {
   return Array.from(
     new Set(
       product.variants.flatMap((variant) =>
@@ -425,7 +414,7 @@ function getSelectedSizeCount(selections: SizeSelections) {
   return Object.values(selections).reduce((count, values) => count + values.length, 0);
 }
 
-function getProductAwareSmartFitSizes(products: ShopifyProduct[], profile: FitProfile | null) {
+function getProductAwareSmartFitSizes(products: ShopifyCatalogProduct[], profile: FitProfile | null) {
   if (!profile) {
     return [];
   }
@@ -447,11 +436,24 @@ function pluralize(count: number, singular: string, plural = `${singular}s`) {
   return count === 1 ? singular : plural;
 }
 
-function isFitBuildValue(value: FitDraftInput["build"]): value is FitBuild {
-  return fitBuildOptions.some((option) => option.value === value);
+function draftFromFitProfile(profile: FitProfile | null): FitDraftInput {
+  if (!profile) return DEFAULT_FIT_INPUT;
+
+  return {
+    heightFeet: profile.heightFeet ?? "",
+    heightInches: profile.heightInches ?? "",
+    weightLbs: profile.weightLbs ?? "",
+    build: profile.build ?? "",
+    knownSuitSize: profile.knownSuitSize ?? "",
+    knownTopSize: profile.knownTopSize ?? "",
+    knownDressShirtSize: profile.knownDressShirtSize ?? "",
+    knownWaistSize: profile.knownWaistSize ?? "",
+    shoeSize: profile.shoeSize ?? "",
+  };
 }
 
 export function ShopCatalogClient({
+  catalogPath,
   products,
   bestSellers = [],
   newArrivals = [],
@@ -690,7 +692,8 @@ export function ShopCatalogClient({
     const timeoutId = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
 
-      controlledShopSearchParams.forEach((key) => params.delete(key));
+      const previousFilters = new URLSearchParams(params);
+      catalogFilterParams.forEach((key) => params.delete(key));
 
       if (currentShopUrlState.query.trim()) {
         params.set("q", currentShopUrlState.query.trim());
@@ -728,6 +731,10 @@ export function ShopCatalogClient({
 
       if (currentShopUrlState.topPicksId) {
         params.set("top", currentShopUrlState.topPicksId);
+      }
+
+      if (catalogFilterParams.some((key) => !arraysEqual(params.getAll(key), previousFilters.getAll(key)))) {
+        params.delete("page");
       }
 
       params.sort();
@@ -839,49 +846,30 @@ export function ShopCatalogClient({
   }, [closeFacet, openFacet]);
 
   useEffect(() => {
-    if (hasLoadedFitProfileRef.current) {
-      return;
-    }
-
-    hasLoadedFitProfileRef.current = true;
-    const storedFitProfile = window.localStorage.getItem(FIT_PROFILE_STORAGE_KEY);
-    const storedProfile = parseFitProfile(storedFitProfile);
-    const smartFitPreferenceEnabled = isSmartFitPreferenceEnabled(
-      window.localStorage.getItem(SMART_FIT_ENABLED_STORAGE_KEY),
-    );
-
-    if (!storedProfile) {
-      if (storedFitProfile) {
-        window.localStorage.removeItem(FIT_PROFILE_STORAGE_KEY);
+    function syncFitProfile(key: string | null) {
+      hasLoadedFitProfileRef.current = true;
+      const { profile, enabled } = getStoredSmartFit();
+      if (key !== SMART_FIT_ENABLED_STORAGE_KEY) {
+        setFitProfile(profile);
+        setFitDraft(draftFromFitProfile(profile));
       }
 
-      return;
-    }
-
-    const matchingSizes = getProductAwareSmartFitSizes(products, storedProfile);
-    const frameId = window.requestAnimationFrame(() => {
-      setFitProfile(storedProfile);
-      setFitDraft({
-        heightFeet: storedProfile.heightFeet ?? "",
-        heightInches: storedProfile.heightInches ?? "",
-        weightLbs: storedProfile.weightLbs ?? "",
-        build: storedProfile.build ?? "",
-        knownSuitSize: storedProfile.knownSuitSize ?? "",
-        knownTopSize: storedProfile.knownTopSize ?? "",
-        knownDressShirtSize: storedProfile.knownDressShirtSize ?? "",
-        knownWaistSize: storedProfile.knownWaistSize ?? "",
-        shoeSize: storedProfile.shoeSize ?? "",
-      });
-
-      if (smartFitPreferenceEnabled && matchingSizes.length > 0) {
-        setSmartFitEnabled(true);
+      const hasMatches = enabled && getProductAwareSmartFitSizes(products, profile).length > 0;
+      setSmartFitEnabled(hasMatches);
+      if (hasMatches) {
         setSelectedSizes(createEmptySizeSelections());
         setSelectedLengths([]);
       }
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      if (!hasLoadedFitProfileRef.current) syncFitProfile(null);
     });
+    const unsubscribe = subscribeToSmartFit(syncFitProfile);
 
     return () => {
       window.cancelAnimationFrame(frameId);
+      unsubscribe();
     };
   }, [products]);
 
@@ -1015,7 +1003,7 @@ export function ShopCatalogClient({
   function saveFitProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const normalizedFit = normalizeFitInput(fitDraft);
+    const normalizedFit = normalizeFitProfileInput(fitDraft);
 
     if (!normalizedFit) {
       return;
@@ -1023,26 +1011,16 @@ export function ShopCatalogClient({
 
     const nextProfile = buildFitProfile(normalizedFit);
 
-    window.localStorage.setItem(FIT_PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+    saveStoredFitProfile(nextProfile);
     setFitProfile(nextProfile);
-    setFitDraft({
-      heightFeet: nextProfile.heightFeet ?? "",
-      heightInches: nextProfile.heightInches ?? "",
-      weightLbs: nextProfile.weightLbs ?? "",
-      build: nextProfile.build ?? "",
-      knownSuitSize: nextProfile.knownSuitSize ?? "",
-      knownTopSize: nextProfile.knownTopSize ?? "",
-      knownDressShirtSize: nextProfile.knownDressShirtSize ?? "",
-      knownWaistSize: nextProfile.knownWaistSize ?? "",
-      shoeSize: nextProfile.shoeSize ?? "",
-    });
+    setFitDraft(draftFromFitProfile(nextProfile));
     setIsFitEditorOpen(false);
     applySmartFit(nextProfile);
     setIsFitDrawerOpen(false);
   }
 
   function clearFitProfile() {
-    window.localStorage.removeItem(FIT_PROFILE_STORAGE_KEY);
+    saveStoredFitProfile(null);
     setFitProfile(null);
     setFitDraft(DEFAULT_FIT_INPUT);
     setIsManualSizeEditorOpen(false);
@@ -1053,39 +1031,6 @@ export function ShopCatalogClient({
         setSelectedSizes(createEmptySizeSelections());
       });
     }
-  }
-
-  function normalizeFitInput(input: FitDraftInput): FitProfileInput | null {
-    const knownSizes = {
-      knownSuitSize: input.knownSuitSize?.trim() || undefined,
-      knownTopSize: input.knownTopSize?.trim() || undefined,
-      knownDressShirtSize: input.knownDressShirtSize?.trim() || undefined,
-      knownWaistSize: input.knownWaistSize?.trim() || undefined,
-      shoeSize: input.shoeSize?.trim() || undefined,
-    };
-    const hasKnownSize = Object.values(knownSizes).some(Boolean);
-    const completedBuild = isFitBuildValue(input.build) ? input.build : undefined;
-    const hasCompleteMeasurements =
-      input.heightFeet !== "" &&
-      input.heightInches !== "" &&
-      input.weightLbs !== "" &&
-      Boolean(completedBuild);
-
-    if (!hasKnownSize && !hasCompleteMeasurements) {
-      return null;
-    }
-
-    return {
-      ...(hasCompleteMeasurements
-        ? {
-            heightFeet: Number(input.heightFeet),
-            heightInches: Number(input.heightInches),
-            weightLbs: Number(input.weightLbs),
-            build: completedBuild,
-          }
-        : {}),
-      ...knownSizes,
-    };
   }
 
   function clearSearch() {
@@ -1756,7 +1701,7 @@ export function ShopCatalogClient({
   function renderFitProfileCard(mode: "inline" | "drawer" = "inline") {
     const isDrawer = mode === "drawer";
     const estimate = fitProfile?.estimate;
-    const normalizedFitDraft = normalizeFitInput(fitDraft);
+    const normalizedFitDraft = normalizeFitProfileInput(fitDraft);
     const previewProfile = normalizedFitDraft ? buildFitProfile(normalizedFitDraft) : null;
     const hasSmartFitMatches = smartFitSizes.length > 0;
     const showFitForm = isFitEditorOpen || !fitProfile;
@@ -1860,12 +1805,12 @@ export function ShopCatalogClient({
                             knownSuitSize: event.target.value,
                           }))
                         }
-                        placeholder="40L"
+                        placeholder="40L / 42L"
                         autoCapitalize="characters"
                         className="mt-2 min-h-12 bg-white text-base"
                       />
                       <p className="mt-1.5 text-xs leading-4 text-smoke">
-                        Chest + length. We convert EU-sized sport coats.
+                        List your preferred size first. We convert EU sizes.
                       </p>
                     </div>
 
@@ -1934,7 +1879,7 @@ export function ShopCatalogClient({
                             knownDressShirtSize: event.target.value,
                           }))
                         }
-                        placeholder="16 x 34/35"
+                        placeholder="16 x 36/37"
                         className="mt-2 min-h-12 bg-white text-base"
                       />
                       <p className="mt-1.5 text-xs text-smoke">Neck × sleeve, if known</p>
@@ -2049,7 +1994,7 @@ export function ShopCatalogClient({
                     disabled={!normalizedFitDraft}
                     className="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-ink px-5 text-sm font-semibold tracking-[0.08em] text-white uppercase transition-colors hover:border-deep-teal hover:bg-deep-teal focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/30 disabled:cursor-not-allowed disabled:border-ink/15 disabled:bg-ink/15 disabled:text-smoke"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <Ruler className="h-4 w-4" aria-hidden />
                     Save &amp; show my sizes
                   </button>
 
@@ -2103,7 +2048,7 @@ export function ShopCatalogClient({
                     }}
                     className="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-ink bg-ink px-5 text-sm font-semibold tracking-[0.08em] text-white uppercase transition-colors hover:border-deep-teal hover:bg-deep-teal focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/30"
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <Ruler className="h-4 w-4" aria-hidden />
                     Shop my sizes
                   </button>
 
@@ -2247,7 +2192,7 @@ export function ShopCatalogClient({
                       isDrawer && "col-span-2",
                     )}
                   >
-                    <Sparkles className="mr-2 h-4 w-4" />
+                    <Ruler className="mr-2 h-4 w-4" aria-hidden />
                     Apply Fit
                   </button>
                   <button
@@ -2457,7 +2402,7 @@ export function ShopCatalogClient({
                               knownSuitSize: event.target.value,
                             }))
                           }
-                          placeholder="40L"
+                          placeholder="40L / 42L"
                           className={cn("mt-2 bg-white", isDrawer && "text-base")}
                         />
                       </div>
@@ -2489,7 +2434,7 @@ export function ShopCatalogClient({
                               knownDressShirtSize: event.target.value,
                             }))
                           }
-                          placeholder="16 x 34/35"
+                          placeholder="16 x 36/37"
                           className={cn("mt-2 bg-white", isDrawer && "text-base")}
                         />
                       </div>
@@ -2640,6 +2585,12 @@ export function ShopCatalogClient({
           ...filteredProducts.filter((product) => activeTopPickProductIds.has(product.id)),
         ]
       : filteredProducts;
+  const paginateCatalog = !hasActiveFilters && !activeTopPicksId;
+  const pageCount = paginateCatalog ? catalogPageCount(catalogProducts.length) : 1;
+  const currentPage = Math.min(readCatalogPage(searchParams.get("page")) ?? 1, pageCount);
+  const visibleProducts = paginateCatalog
+    ? catalogProducts.slice((currentPage - 1) * catalogPageSize, currentPage * catalogPageSize)
+    : catalogProducts;
 
   useEffect(() => {
     const rail = topPicksRailRef.current;
@@ -3013,7 +2964,7 @@ export function ShopCatalogClient({
     <div className="mx-auto w-full max-w-[90rem] px-4 sm:px-6 lg:px-8 2xl:px-12">
       {catalogCollection ? (
         <div className="mb-5 flex items-center justify-between gap-4">
-          <h1 className="font-heading text-3xl text-ink sm:text-4xl">{catalogCollection.label}</h1>
+          <h2 className="font-heading text-3xl text-ink sm:text-4xl">{catalogCollection.label}</h2>
           <button
             type="button"
             onClick={() => {
@@ -3431,7 +3382,7 @@ export function ShopCatalogClient({
                 isFiltering ? "opacity-65" : "opacity-100",
               )}
             >
-              {catalogProducts.map((product) => (
+              {visibleProducts.map((product) => (
                 <ShopProductCard
                   key={product.id}
                   product={product}
@@ -3469,6 +3420,21 @@ export function ShopCatalogClient({
               </CardContent>
             </Card>
           )}
+          {pageCount > 1 ? (
+            <nav aria-label="Catalog pages" className="mt-6 flex items-center justify-center gap-4 text-sm">
+              {currentPage > 1 ? (
+                <Link className="inline-flex min-h-11 items-center px-2 font-semibold text-deep-teal underline" href={catalogPageHref(catalogPath, currentPage - 1)} prefetch={false}>
+                  Previous
+                </Link>
+              ) : null}
+              <span aria-current="page">Page {currentPage} of {pageCount}</span>
+              {currentPage < pageCount ? (
+                <Link className="inline-flex min-h-11 items-center px-2 font-semibold text-deep-teal underline" href={catalogPageHref(catalogPath, currentPage + 1)} prefetch={false}>
+                  Next
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
         </div>
       </div>
     </div>

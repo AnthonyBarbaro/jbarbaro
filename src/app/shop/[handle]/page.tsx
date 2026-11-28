@@ -9,7 +9,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { WaveSection } from "@/components/ui/WaveSection";
-import { absoluteUrl, buildMetadata } from "@/lib/seo";
+import { absoluteUrl, buildMetadata, noIndex } from "@/lib/seo";
 import { GIFT_WRAP_PRODUCT_HANDLE } from "@/lib/shopify/gift-wrap";
 import { getGiftWrapOffer, isGiftWrapEnabled } from "@/lib/shopify/gift-wrap-product.server";
 import {
@@ -22,7 +22,13 @@ import {
   isFeaturedRecommendationCandidate,
   rotateRecommendationsForSource,
 } from "@/lib/shopify/product-recommendations";
+import { getProductOffer, getProductSearchDescription } from "@/lib/shopify/product-seo";
+import {
+  getProductDisplayBrand,
+  getProductDisplayCategory,
+} from "@/lib/shopify/product-title-presentation";
 import type { ShopifyProduct } from "@/lib/shopify/types";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 type ShopProductPageProps = {
   params: Promise<{
@@ -102,37 +108,18 @@ export async function generateMetadata({ params }: ShopProductPageProps): Promis
     });
   }
 
-  return {
-    ...buildMetadata({
-      title: product.title,
-      description: `${product.vendor || "Shop"} ${product.productType || "product"} available in the J. Barbaro online shop.`,
-      path: `/shop/${product.handle}`,
-      image: product.featuredImage?.url,
-    }),
-    openGraph: {
-      title: product.title,
-      description: `${product.vendor || "Shop"} ${product.productType || "product"} available in the J. Barbaro online shop.`,
-      url: absoluteUrl(`/shop/${product.handle}`),
-      siteName: "J. Barbaro Clothiers",
-      type: "website",
-      images: product.featuredImage
-        ? [
-            {
-              url: product.featuredImage.url,
-              width: product.featuredImage.width || 1200,
-              height: product.featuredImage.height || 1500,
-              alt: product.featuredImage.altText || product.title,
-            },
-          ]
-        : undefined,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: product.title,
-      description: `${product.vendor || "Shop"} ${product.productType || "product"} available in the J. Barbaro online shop.`,
-      images: product.featuredImage ? [product.featuredImage.url] : undefined,
-    },
-  };
+  const image = product.featuredImage ?? product.images[0];
+  return buildMetadata({
+    title: product.title,
+    description: getProductSearchDescription(product),
+    path: `/shop/${product.handle}`,
+    image: image?.url,
+    imageAlt: image?.altText || product.title,
+    imageDimensions: image?.width && image.height
+      ? { width: image.width, height: image.height }
+      : undefined,
+    robots: product.handle === GIFT_WRAP_PRODUCT_HANDLE ? noIndex : undefined,
+  });
 }
 
 export default async function ShopProductPage({
@@ -254,27 +241,21 @@ export default async function ShopProductPage({
   const hasRecommendationCandidates =
     sameBrandCandidates.length > 0 || featuredCandidates.length > 0;
 
-  const minPrice = product.priceRange.minVariantPrice;
-  const maxPrice = product.priceRange.maxVariantPrice;
-  const hasPriceRange = minPrice.amount !== maxPrice.amount;
+  const productPath = `/shop/${product.handle}`;
+  const productUrl = absoluteUrl(productPath);
+  const brand = getProductDisplayBrand(product);
+  const images = [...new Set([product.featuredImage?.url, ...product.images.map((image) => image.url)])]
+    .filter((url): url is string => Boolean(url));
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    "@id": absoluteUrl(`/shop/${product.handle}#product`),
-    url: absoluteUrl(`/shop/${product.handle}`),
+    "@id": `${productUrl}#product`,
+    url: productUrl,
     name: product.title,
-    image: product.images.map((image) => image.url),
-    description:
-      product.description?.trim() ||
-      `${product.vendor || "J. Barbaro Clothiers"} ${product.productType || "product"} available in the online shop.`,
-    sku: product.handle,
-    brand: product.vendor
-      ? {
-          "@type": "Brand",
-          name: product.vendor,
-        }
-      : undefined,
-    category: product.productType || undefined,
+    image: images.length ? images : undefined,
+    description: product.description.trim() || undefined,
+    brand: brand ? { "@type": "Brand", name: brand } : undefined,
+    category: getProductDisplayCategory(product) || undefined,
     aggregateRating: product.reviewSummary
       ? {
           "@type": "AggregateRating",
@@ -282,39 +263,21 @@ export default async function ShopProductPage({
           reviewCount: product.reviewSummary.reviewCount,
         }
       : undefined,
-    offers: hasPriceRange
-      ? {
-          "@type": "AggregateOffer",
-          priceCurrency: minPrice.currencyCode,
-          lowPrice: minPrice.amount,
-          highPrice: maxPrice.amount,
-          offerCount: product.variants.length,
-          availability: product.variants.some((variant) => variant.availableForSale)
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock",
-          url: absoluteUrl(`/shop/${product.handle}`),
-        }
-      : {
-          "@type": "Offer",
-          priceCurrency: minPrice.currencyCode,
-          price: minPrice.amount,
-          availability: product.variants.some((variant) => variant.availableForSale)
-            ? "https://schema.org/InStock"
-            : "https://schema.org/OutOfStock",
-          url: absoluteUrl(`/shop/${product.handle}`),
-        },
+    offers: getProductOffer(product, productUrl),
   };
+  const breadcrumbItems = [
+    { name: "Home", href: "/" },
+    { name: "Shop", href: "/shop" },
+    { name: product.title, href: productPath },
+  ];
 
   return (
     <div className="overflow-x-clip">
-      <SeoJsonLd data={productJsonLd} />
-      <Breadcrumbs
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Shop", href: "/shop" },
-          { name: product.title, href: `/shop/${product.handle}` },
-        ]}
-      />
+      <SeoJsonLd data={[
+        productJsonLd,
+        breadcrumbJsonLd(breadcrumbItems.map(({ name, href }) => ({ name, path: href }))),
+      ]} />
+      <Breadcrumbs items={breadcrumbItems} />
       <WaveSection
         topWave="A"
         background="ivory"

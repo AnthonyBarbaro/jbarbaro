@@ -366,7 +366,7 @@ Run the configuration and wrapped-item checks when re-enabling it with `SHOPIFY_
 
 **Done when:** canonicals and social images use the final domain; `/sitemap.xml` includes representative products, categories, brands, and public content; legacy URLs redirect correctly; missing URLs return real 404s. Prevent preview/staging indexing through the actual hosting configuration. Verify admin indexing controls, public contact/location data, and product/store JSON-LD without unsupported review aggregates. Submit the final sitemap in Search Console. The unused sale placeholder is already excluded from the sitemap and marked `noindex`; removing it is optional cleanup.
 
-**Evidence:** [SEO helpers](../src/lib/seo.ts), [XML sitemap](../src/app/sitemap.xml/route.ts), [sitemap routes](../src/lib/sitemap-routes.ts), [robots](../src/app/robots.ts), [redirects](../next.config.ts), [structured-data helpers](../src/lib/structured-data.ts).
+**Evidence** [SEO helpers](../src/lib/seo.ts), [XML sitemap](../src/app/sitemap.ts), [sitemap routes](../src/lib/sitemap-routes.ts), [robots](../src/app/robots.ts), [redirects](../next.config.ts), [structured-data helpers](../src/lib/structured-data.ts).
 
 ### 21. VERIFY — Release commit, regression checks, and support
 

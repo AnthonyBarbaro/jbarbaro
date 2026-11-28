@@ -7,10 +7,10 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  HelpCircle,
   Maximize2,
   Minus,
   Plus,
+  Ruler,
   X,
 } from "lucide-react";
 import {
@@ -29,17 +29,14 @@ import { ProductSmartFitDrawer } from "@/components/shop/ProductSmartFitDrawer";
 import { getScrollBehavior } from "@/lib/accessibility";
 import { publishProductSelection, type ProductSelectionDetail } from "@/lib/shop-product-selection";
 import {
-  FIT_PROFILE_STORAGE_KEY,
-  isSmartFitPreferenceEnabled,
-  SMART_FIT_ENABLED_STORAGE_KEY,
   getProductFitRecommendation,
   getProductSuitSizeSystem,
   getUsJacketEquivalentLabel,
   isProductJacketLengthOption,
   isSuitSizingProduct,
-  parseFitProfile,
   type ProductFitRecommendation,
 } from "@/lib/fit-profile";
+import { getStoredSmartFit, subscribeToSmartFit } from "@/lib/fit-profile-storage";
 import { getProductOptionPresentation } from "@/lib/shopify/product-option-presentation";
 import { brandSlug } from "@/lib/shopify/brand-slug";
 import {
@@ -282,7 +279,7 @@ export function ProductDetailClient({
 
         if (smartFitUnavailable) {
           if (!suitRecommendation) {
-            return "That recommended size is not currently available online. Choose another option or ask a fit expert.";
+            return "There’s no exact match for this size online. Choose another option or ask a fit expert.";
           }
 
           return suitRecommendation.lengthOffered
@@ -598,20 +595,17 @@ export function ProductDetailClient({
   }
 
   useEffect(() => {
-    if (!isSmartFitPreferenceEnabled(window.localStorage.getItem(SMART_FIT_ENABLED_STORAGE_KEY))) {
-      return;
+    function syncRecommendation() {
+      const { enabled, profile } = getStoredSmartFit();
+      setSmartFitRecommendation(enabled && profile ? getProductFitRecommendation(product, profile) : null);
+      setHasAppliedSmartFit(false);
     }
 
-    const profile = parseFitProfile(window.localStorage.getItem(FIT_PROFILE_STORAGE_KEY));
-    const recommendation = profile ? getProductFitRecommendation(product, profile) : null;
-
-    const frameId = window.requestAnimationFrame(() => {
-      setSmartFitRecommendation(recommendation);
-      setHasAppliedSmartFit(false);
-    });
-
+    const frameId = window.requestAnimationFrame(syncRecommendation);
+    const unsubscribe = subscribeToSmartFit(syncRecommendation);
     return () => {
       window.cancelAnimationFrame(frameId);
+      unsubscribe();
     };
   }, [product]);
 
@@ -893,7 +887,8 @@ export function ProductDetailClient({
                   )}
                 >
                   <p className="font-semibold text-ink">
-                    Smart Fit suggestion: {smartFitRecommendation.label}
+                    {smartFitUnavailable ? "Smart Fit size" : "Smart Fit suggestion"}
+                    {": "}{smartFitRecommendation.label}
                   </p>
                   <p className="mt-1">{smartFitSupportingCopy}</p>
                   {!smartFitUnavailable && !hasAppliedSmartFit ? (
@@ -936,12 +931,12 @@ export function ProductDetailClient({
                               <button
                                 type="button"
                                 onClick={() => setIsSmartFitOpen(true)}
-                                className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-deep-teal underline-offset-4 hover:underline"
+                                className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-deep-teal underline-offset-4 hover:underline"
                                 aria-controls="product-smart-fit"
                                 aria-expanded={isSmartFitOpen}
                               >
-                                <HelpCircle className="h-3.5 w-3.5" />
-                                Fit help
+                                <Ruler className="h-4 w-4" aria-hidden />
+                                Smart Fit
                               </button>
                             ) : null}
                             {selectedValue ? (

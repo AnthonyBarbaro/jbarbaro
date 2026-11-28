@@ -100,12 +100,19 @@ export function SiteFooter(): ReactElement {
             {locations.map((location) => (
               <article
                 key={location.slug}
-                className="rounded-lg border border-white/16 bg-white/[0.06] p-4"
+                className="relative rounded-lg border border-white/16 bg-white/[0.06] p-4"
               >
-                <h3 className="font-semibold text-white">{location.name}</h3>
+                <h3 className="font-semibold text-white">
+                  <Link
+                    href={`/location/${location.slug}`}
+                    className="underline decoration-white/40 underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:text-gold hover:decoration-current focus-visible:text-gold"
+                  >
+                    {location.name}
+                  </Link>
+                </h3>
                 <p className="mt-1 text-sm leading-6 text-white/75">{location.address}</p>
                 <a
-                  className="mt-3 inline-flex text-sm text-gold hover:text-white"
+                  className="relative z-10 mt-1 inline-flex min-h-11 items-center text-sm text-gold hover:text-white hover:underline"
                   href={formatPhone(location.phone)}
                 >
                   {location.phone}
@@ -155,6 +162,14 @@ export function SiteFooter(): ReactElement {
             </p>
             <p>Premium menswear shopping with personal in-store service.</p>
           </div>
+          <p className="mt-2">
+            <a
+              href="https://barbaro.tech"
+              className="inline-flex min-h-6 items-center text-xs text-white/65 underline decoration-white/35 underline-offset-2 hover:text-gold"
+            >
+              Powered by BarbaroTech
+            </a>
+          </p>
         </div>
       </div>
     </footer>

@@ -6,12 +6,13 @@ import { Container } from "@/components/ui/Container";
 import { PageHero } from "@/components/ui/PageHero";
 import { WaveSection } from "@/components/ui/WaveSection";
 import { getKlaviyoSiteId, TEXT_SIGNUP_PATH } from "@/lib/klaviyo";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, noIndex } from "@/lib/seo";
 
 export const metadata = buildMetadata({
   title: "Text Me Offers",
   description: "Sign up for texts about new arrivals, special offers, and store events.",
   path: TEXT_SIGNUP_PATH,
+  robots: noIndex,
 });
 
 export default function TextSignupPage() {

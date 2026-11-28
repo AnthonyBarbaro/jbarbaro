@@ -1,13 +1,16 @@
+import type { MetadataRoute } from "next";
+
 import { brands } from "@/data/brands";
 import { locations } from "@/data/locations";
 import { getCollection } from "@/lib/content";
+import { absoluteUrl } from "@/lib/seo";
 import { getShopBrands } from "@/lib/shopify/brands";
 import { getMenCategoryRoutes } from "@/lib/shopify/men-categories";
 import { getAllShopProductPreviews } from "@/lib/shopify/products";
 
-export async function getSitemapRoutes() {
+export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
-    "",
+    "/",
     "/about",
     "/about/our-history",
     "/services",
@@ -15,7 +18,6 @@ export async function getSitemapRoutes() {
     "/categories",
     "/shop",
     "/shop/brands",
-    "/account",
     "/designers",
     "/designers/featured-designers",
     "/tailored-clothing",
@@ -34,10 +36,10 @@ export async function getSitemapRoutes() {
     "/sitemap",
   ];
 
-  let menCategoryRoutes = ["/categories"];
+  let menCategoryRoutes: string[] = [];
 
   try {
-    menCategoryRoutes = Array.from(new Set(["/categories", ...(await getMenCategoryRoutes(40))]));
+    menCategoryRoutes = await getMenCategoryRoutes(40);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown men category sitemap error.";
     console.error(`Unable to build dynamic /categories sitemap routes: ${message}`);
@@ -65,14 +67,21 @@ export async function getSitemapRoutes() {
   }
 
   const dynamicRoutes = [
-    ...menCategoryRoutes.filter((route) => route !== "/categories"),
+    ...menCategoryRoutes,
     ...shopProductRoutes,
     ...shopBrandRoutes,
     ...locations.map((location) => `/location/${location.slug}`),
     ...brands.map((brand) => `/collection-brand/${brand.slug}`),
-    ...getCollection("blog").map((post) => `/blog/${post.slug}`),
-    ...getCollection("style-guide").map((post) => `/style-guide/${post.slug}`),
   ];
 
-  return [...staticRoutes, ...dynamicRoutes];
+  const posts = [...getCollection("blog"), ...getCollection("style-guide")];
+  return [
+    ...Array.from(new Set([...staticRoutes, ...dynamicRoutes]), (path) => ({
+      url: absoluteUrl(path),
+    })),
+    ...posts.map((post) => ({
+      url: absoluteUrl(`/${post.type}/${post.slug}`),
+      lastModified: post.updatedAt || post.publishedAt,
+    })),
+  ];
 }

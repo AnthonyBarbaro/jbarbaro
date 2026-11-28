@@ -454,9 +454,9 @@ Temporary/placeholder sale page. It explains upcoming seasonal sale events, expe
 
 Allows all crawlers, disallows `/admin/`, and points to `${SITE_URL}/sitemap.xml`.
 
-### `/sitemap.xml` - `src/app/sitemap.xml/route.ts`
+### `/sitemap.xml` - `src/app/sitemap.ts`
 
-XML sitemap route. It uses `getSitemapRoutes()` from `src/lib/sitemap-routes.ts`, outputs XML, marks blog/style-guide routes monthly, others weekly, and revalidates every 300 seconds.
+The XML sitemap uses `getSitemapEntries()` from `src/lib/sitemap-routes.ts` and revalidates every 300 seconds. Blog and style guide pages include their publication or last revision dates.
 
 ### `/rss.xml` - `src/app/rss.xml/route.ts`
 
@@ -671,7 +671,7 @@ Builds JSON-LD helpers for breadcrumbs and articles. Pages also create Organizat
 ### SEO-related routes
 
 - `src/app/robots.ts`
-- `src/app/sitemap.xml/route.ts`
+- `src/app/sitemap.ts`
 - `src/app/rss.xml/route.ts`
 - `src/app/sitemap/page.tsx`
 

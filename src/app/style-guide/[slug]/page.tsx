@@ -10,7 +10,7 @@ import { Container } from "@/components/ui/Container";
 import { WaveSection } from "@/components/ui/WaveSection";
 import { getCollectionSlugs, getPostBySlug } from "@/lib/content";
 import { buildMetadata } from "@/lib/seo";
-import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { articleJsonLd, breadcrumbJsonLd } from "@/lib/structured-data";
 import { formatDate } from "@/lib/utils";
 
 export function generateStaticParams() {
@@ -49,11 +49,18 @@ export default async function StyleGuidePostPage({
   return (
     <>
       <SeoJsonLd
-        data={breadcrumbJsonLd([
-          { name: "Home", path: "/" },
-          { name: "Style Guide", path: "/style-guide" },
-          { name: post.title, path: `/style-guide/${post.slug}` },
-        ])}
+        data={[
+          breadcrumbJsonLd([
+            { name: "Home", path: "/" },
+            { name: "Style Guide", path: "/style-guide" },
+            { name: post.title, path: `/style-guide/${post.slug}` },
+          ]),
+          articleJsonLd({
+            ...post,
+            path: `/style-guide/${post.slug}`,
+            image: post.coverImage,
+          }),
+        ]}
       />
       <Breadcrumbs
         items={[
@@ -67,7 +74,7 @@ export default async function StyleGuidePostPage({
         <Container>
           <article className="mx-auto max-w-4xl">
             <p className="text-xs font-semibold tracking-[0.14em] text-deep-teal uppercase">
-              Style Guide • {formatDate(post.publishedAt)}
+              {post.author} · <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
             </p>
             <h1 className="mt-4 font-heading text-3xl leading-tight text-ink sm:text-5xl lg:text-6xl">
               {post.title}

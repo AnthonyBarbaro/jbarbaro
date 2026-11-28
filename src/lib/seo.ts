@@ -8,6 +8,8 @@ type SeoOptions = {
   description: string;
   path: string;
   image?: string;
+  imageAlt?: string;
+  imageDimensions?: { width: number; height: number };
   keywords?: string[];
   robots?: Metadata["robots"];
   type?: "website" | "article";
@@ -21,6 +23,8 @@ export const defaultKeywords = [
   "Metro Detroit clothiers",
   "J. Barbaro Clothiers",
 ];
+
+export const noIndex: Metadata["robots"] = { index: false, follow: true };
 
 export function absoluteUrl(path: string) {
   if (!path) {
@@ -39,6 +43,8 @@ export function buildMetadata({
   description,
   path,
   image,
+  imageAlt,
+  imageDimensions,
   keywords = defaultKeywords,
   robots,
   type = "website",
@@ -77,8 +83,8 @@ export function buildMetadata({
       images: [
         {
           url: ogImage,
-          alt: title,
-          ...(isDefaultOgImage ? { width: 1200, height: 630 } : {}),
+          alt: imageAlt ?? title,
+          ...(imageDimensions ?? (isDefaultOgImage ? { width: 1200, height: 630 } : {})),
         },
       ],
     },
@@ -86,7 +92,7 @@ export function buildMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: [ogImage],
+      images: [{ url: ogImage, alt: imageAlt }],
     },
   };
 }

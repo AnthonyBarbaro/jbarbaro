@@ -5,7 +5,7 @@ import showroomPhoto from "../../../public/images/locations/partridge-creek/show
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, noIndex } from "@/lib/seo";
 import { getShopifyCustomerAccountUrl } from "@/lib/shopify/config";
 
 export const metadata = buildMetadata({
@@ -13,6 +13,7 @@ export const metadata = buildMetadata({
   description:
     "Sign in to your J. Barbaro Clothiers customer account to review online orders and saved details.",
   path: "/account",
+  robots: noIndex,
 });
 
 export default function AccountPage() {

@@ -14,6 +14,7 @@ import { buildGoogleMapsEmbedUrl } from "@/lib/maps";
 import { SITE_URL } from "@/lib/constants";
 import { pageContent } from "@/lib/site-content";
 import { buildMetadata } from "@/lib/seo";
+import { clothingStoreJsonLd } from "@/lib/structured-data";
 import { formatPhone } from "@/lib/utils";
 
 const { locationsPage } = pageContent;
@@ -25,24 +26,7 @@ export const metadata = buildMetadata({
 });
 
 export default function LocationsPage() {
-  const locationSchemas = locations.map((location) => ({
-    "@context": "https://schema.org",
-    "@type": "ClothingStore",
-    name: `${location.brand} - ${location.name}`,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: location.address,
-      addressCountry: "US",
-    },
-    telephone: location.phone,
-    image: location.photoLabel === "Storefront" ? location.photo : undefined,
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: location.latitude,
-      longitude: location.longitude,
-    },
-    url: `${SITE_URL}/location/${location.slug}`,
-  }));
+  const locationSchemas = locations.map(clothingStoreJsonLd);
 
   const itemListSchema = {
     "@context": "https://schema.org",

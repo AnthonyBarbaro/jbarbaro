@@ -13,6 +13,8 @@ export type Location = {
   slug: string;
   name: string;
   brand: string;
+  searchTitle?: string;
+  searchDescription?: string;
   photo: string;
   photoAlt: string;
   photoLabel: string;
@@ -27,6 +29,7 @@ export type Location = {
 export type MenCategory = {
   slug: string;
   name: string;
+  seoTitle?: string;
   shopifyCollectionHandle?: string;
   shortDescription: string;
   longDescription: string;
